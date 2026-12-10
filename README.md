@@ -1,0 +1,227 @@
+# openlineage-typescript
+
+A spec-driven OpenLineage SDK for TypeScript and JavaScript. It provides typed run, job, and dataset events, standard facet types, ergonomic event factories, and portable event delivery through `fetch`.
+
+## Highlights
+
+- Covers the OpenLineage 2.0.2 event model and all 39 standard facet schemas.
+- Preserves schema-defined extension points in standard facets and supports typed custom facets.
+- Adds standard facet metadata while checking the required fields defined by each facet schema.
+- Creates run, job, and dataset events with consistent timestamps and schema URLs.
+- Generates UUID run IDs through the standard Web Crypto API.
+- Sends single events and event batches through the OpenLineage HTTP API.
+- Honors cancellation signals across built-in dispatch and HTTP response processing.
+- Fans events out to multiple destinations with `CompositeTransport`.
+- Supports custom transports and fetch-capable runtimes.
+- Includes the source JSON Schemas used to generate standard facet types.
+
+## Install
+
+```sh
+npm install openlineage-typescript
+```
+
+## TypeScript setup
+
+The package publishes declarations through its export map. For Node.js projects, use Node's ESM-aware resolution:
+
+```json
+{
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext"
+  }
+}
+```
+
+Bundler-based projects can use `moduleResolution: "Bundler"` with `module: "ESNext"`.
+
+## Create and send a run event
+
+```ts
+import {
+  createRunId,
+  createRunEvent,
+  HttpTransport,
+  OpenLineageClient,
+} from "openlineage-typescript";
+
+const client = new OpenLineageClient({
+  transport: new HttpTransport({ url: "http://localhost:5000" }),
+});
+
+const runId = createRunId();
+const start = createRunEvent({
+  eventType: "START",
+  producer: "https://github.com/example/warehouse-jobs",
+  run: { runId },
+  job: { namespace: "warehouse", name: "daily-orders" },
+  inputs: [{ namespace: "warehouse", name: "raw.orders" }],
+  outputs: [{ namespace: "warehouse", name: "analytics.daily_orders" }],
+});
+
+await client.emit(start);
+```
+
+## Send job and dataset metadata
+
+Use `createJobEvent` and `createDatasetEvent` to send metadata about a job or dataset:
+
+```ts
+import { createDatasetEvent, createJobEvent } from "openlineage-typescript";
+
+const jobMetadata = createJobEvent({
+  producer: "https://github.com/example/warehouse-jobs",
+  job: { namespace: "warehouse", name: "daily-orders" },
+});
+
+const datasetMetadata = createDatasetEvent({
+  producer: "https://github.com/example/warehouse-jobs",
+  dataset: { namespace: "warehouse", name: "analytics.daily_orders" },
+});
+
+await client.emit(jobMetadata);
+await client.emit(datasetMetadata);
+```
+
+All event factories supply the current timestamp and the matching versioned schema URL; pass `eventTime` or `schemaURL` when you need explicit values.
+
+## Send a batch
+
+```ts
+const complete = createRunEvent({
+  eventType: "COMPLETE",
+  producer: "https://github.com/example/warehouse-jobs",
+  run: { runId },
+  job: { namespace: "warehouse", name: "daily-orders" },
+});
+
+const result = await client.emitBatch([start, complete]);
+
+if (result?.status === "partial_success") {
+  console.info("Lineage batch processing details", result.failed_events);
+}
+```
+
+The HTTP transport posts batches to `/api/v1/lineage/batch`. Other transports can implement `emitBatch` or use the client's ordered single-event fallback.
+
+When ordered batch delivery stops on an error, `OpenLineageDeliveryError.progress` reports zero-based event indexes that completed and the event that failed. This applies to the client's single-event fallback and `ConsoleTransport` batches. `CompositeTransport` reports the same delivery progress for destination indexes; with `{ continueOnFailure: true }`, it throws `OpenLineageAggregateDeliveryError`, which extends `AggregateError`.
+
+## Timeouts and cancellation
+
+`HttpTransport` uses a 5 second request timeout by default. Set `timeoutMs` to change it or use `0` to disable it. `emit` and `emitBatch` accept an `AbortSignal`; the built-in transports stop at cancellation boundaries, and the HTTP transport also cancels fetch and response-body reads.
+
+Caller cancellation rejects with `OpenLineageAbortError`. An HTTP timeout rejects with `OpenLineageTimeoutError`:
+
+Cancellation during ordered batch fallback or composite fan-out uses `OpenLineageDeliveryAbortError`, which extends `OpenLineageAbortError` and includes the completed indexes. Timeouts in those paths use `OpenLineageDeliveryTimeoutError`, which extends `OpenLineageTimeoutError`.
+
+```ts
+const transport = new HttpTransport({
+  url: "http://localhost:5000",
+  timeoutMs: 10_000,
+});
+```
+
+## Standard and custom facets
+
+Standard facets have generated types based on the included OpenLineage schemas. For example, `SchemaDatasetFacet` models a dataset schema facet, and `SQLJobFacet` models a SQL job facet.
+
+Custom facets use the OpenLineage base facet fields and can carry application-specific data:
+
+```ts
+import {
+  withFacetMetadata,
+  withStandardFacetMetadata,
+  type BaseFacet,
+  type SchemaDatasetFacet,
+} from "openlineage-typescript";
+
+interface QualityRunFacet extends BaseFacet {
+  score: number;
+}
+
+const quality: QualityRunFacet = withFacetMetadata(
+  { score: 0.99 },
+  "https://github.com/example/warehouse-jobs",
+  "https://example.com/schemas/quality-run-facet/1-0-0",
+);
+
+const schema: SchemaDatasetFacet = withStandardFacetMetadata(
+  "dataset",
+  "schema",
+  { fields: [{ name: "order_id", type: "BIGINT" }] },
+  "https://github.com/example/warehouse-jobs",
+);
+
+const enrichedRun = createRunEvent({
+  eventType: "COMPLETE",
+  producer: "https://github.com/example/warehouse-jobs",
+  run: {
+    runId,
+    facets: { quality },
+  },
+  job: { namespace: "warehouse", name: "daily-orders" },
+  outputs: [{
+    namespace: "warehouse",
+    name: "analytics.daily_orders",
+    facets: { schema },
+  }],
+});
+```
+
+`withStandardFacetMetadata` selects the immutable schema URL for the chosen standard facet and supplies the producer metadata.
+
+Use the `openlineage-typescript/spec/OpenLineage.json` and `openlineage-typescript/spec/facets/*` package subpaths to access the source JSON Schemas.
+
+## Custom transports
+
+Implement `EventTransport` to send events to another destination:
+
+```ts
+import type { EventTransport } from "openlineage-typescript";
+
+const transport: EventTransport = {
+  async emit(event) {
+    await queue.publish(JSON.stringify(event));
+  },
+};
+```
+
+`ConsoleTransport` writes JSON lines through `console.info` by default. Pass a writer callback to direct output elsewhere; synchronous and Promise-returning writers are both supported, and the transport awaits each write. Callbacks can accept an optional second `EmitOptions` argument to use the caller's `AbortSignal` with asynchronous output.
+
+Use `CompositeTransport` to send each event to multiple destinations:
+
+```ts
+import {
+  CompositeTransport,
+  ConsoleTransport,
+  HttpTransport,
+} from "openlineage-typescript";
+
+const transport = new CompositeTransport([
+  new HttpTransport({ url: "http://localhost:5000" }),
+  new ConsoleTransport(),
+]);
+```
+
+Pass `{ continueOnFailure: true }` to attempt every destination and receive an `OpenLineageAggregateDeliveryError` after all destinations have been tried. The error includes zero-based completed and failed destination indexes.
+
+## Runtime support
+
+The HTTP transport uses the standard `fetch`, `Headers`, and `AbortController` APIs. It works in Node.js 22.15 or newer, Bun, Deno, browsers, and other runtimes that provide those web APIs.
+
+## Tests and coverage
+
+Run the test suite with Node's built-in test runner:
+
+```sh
+npm test
+```
+
+Print a coverage report with:
+
+```sh
+npm run coverage
+```
+
+CI runs the test suite, and `npm run coverage` prints line, branch, and function coverage for local review.
