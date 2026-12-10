@@ -1,0 +1,81 @@
+{
+  "name": "openlineage-typescript",
+  "version": "0.1.0",
+  "description": "A spec-driven OpenLineage SDK for TypeScript and JavaScript.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lakehouse-Typescript/openlineage-typescript.git"
+  },
+  "homepage": "https://github.com/Lakehouse-Typescript/openlineage-typescript#readme",
+  "bugs": {
+    "url": "https://github.com/Lakehouse-Typescript/openlineage-typescript/issues"
+  },
+  "keywords": [
+    "openlineage",
+    "data-lineage",
+    "lineage",
+    "data-engineering",
+    "typescript",
+    "javascript",
+    "nodejs",
+    "bun",
+    "deno",
+    "browser"
+  ],
+  "license": "Apache-2.0",
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "files": [
+    "dist",
+    "src",
+    "spec",
+    "README.md",
+    "LICENSE",
+    "SPEC_SNAPSHOT.md",
+    "CHANGELOG.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./types": {
+      "types": "./dist/types.d.ts",
+      "default": "./dist/types.js"
+    },
+    "./facets": {
+      "types": "./dist/facets.d.ts",
+      "default": "./dist/facets.js"
+    },
+    "./transport/http": {
+      "types": "./dist/http-transport.d.ts",
+      "default": "./dist/http-transport.js"
+    },
+    "./transport/console": {
+      "types": "./dist/console-transport.d.ts",
+      "default": "./dist/console-transport.js"
+    },
+    "./transport/composite": {
+      "types": "./dist/composite-transport.d.ts",
+      "default": "./dist/composite-transport.js"
+    },
+    "./spec/OpenLineage.json": "./spec/OpenLineage.json",
+    "./spec/OpenLineage.yml": "./spec/OpenLineage.yml",
+    "./spec/facets/*": "./spec/facets/*"
+  },
+  "scripts": {
+    "generate:facets": "node scripts/generate-facets.mjs",
+    "build": "node scripts/clean-dist.mjs && npm run generate:facets && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test",
+    "coverage": "npm run build && node --experimental-test-coverage --test --test-coverage-include='dist/**/*.js'",
+    "prepare": "npm run build"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}
