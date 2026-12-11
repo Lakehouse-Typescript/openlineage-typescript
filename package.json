@@ -1,5 +1,5 @@
 {
-  "name": "openlineage-typescript",
+  "name": "openlineage",
   "version": "0.1.0",
   "description": "A spec-driven OpenLineage SDK for TypeScript and JavaScript.",
   "repository": {

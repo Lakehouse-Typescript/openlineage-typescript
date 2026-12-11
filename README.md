@@ -1,4 +1,4 @@
-# openlineage-typescript
+# openlineage
 
 A spec-driven OpenLineage SDK for TypeScript and JavaScript. It provides typed run, job, and dataset events, standard facet types, ergonomic event factories, and portable event delivery through `fetch`.
 
@@ -18,7 +18,7 @@ A spec-driven OpenLineage SDK for TypeScript and JavaScript. It provides typed r
 ## Install
 
 ```sh
-npm install openlineage-typescript
+npm install openlineage
 ```
 
 ## TypeScript setup
@@ -44,7 +44,7 @@ import {
   createRunEvent,
   HttpTransport,
   OpenLineageClient,
-} from "openlineage-typescript";
+} from "openlineage";
 
 const client = new OpenLineageClient({
   transport: new HttpTransport({ url: "http://localhost:5000" }),
@@ -68,7 +68,7 @@ await client.emit(start);
 Use `createJobEvent` and `createDatasetEvent` to send metadata about a job or dataset:
 
 ```ts
-import { createDatasetEvent, createJobEvent } from "openlineage-typescript";
+import { createDatasetEvent, createJobEvent } from "openlineage";
 
 const jobMetadata = createJobEvent({
   producer: "https://github.com/example/warehouse-jobs",
@@ -134,7 +134,7 @@ import {
   withStandardFacetMetadata,
   type BaseFacet,
   type SchemaDatasetFacet,
-} from "openlineage-typescript";
+} from "openlineage";
 
 interface QualityRunFacet extends BaseFacet {
   score: number;
@@ -171,14 +171,14 @@ const enrichedRun = createRunEvent({
 
 `withStandardFacetMetadata` selects the immutable schema URL for the chosen standard facet and supplies the producer metadata.
 
-Use the `openlineage-typescript/spec/OpenLineage.json` and `openlineage-typescript/spec/facets/*` package subpaths to access the source JSON Schemas.
+Use the `openlineage/spec/OpenLineage.json` and `openlineage/spec/facets/*` package subpaths to access the source JSON Schemas.
 
 ## Custom transports
 
 Implement `EventTransport` to send events to another destination:
 
 ```ts
-import type { EventTransport } from "openlineage-typescript";
+import type { EventTransport } from "openlineage";
 
 const transport: EventTransport = {
   async emit(event) {
@@ -196,7 +196,7 @@ import {
   CompositeTransport,
   ConsoleTransport,
   HttpTransport,
-} from "openlineage-typescript";
+} from "openlineage";
 
 const transport = new CompositeTransport([
   new HttpTransport({ url: "http://localhost:5000" }),
