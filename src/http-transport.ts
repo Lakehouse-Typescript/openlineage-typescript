@@ -121,6 +121,13 @@ function isBatchResponse(value: unknown): value is BatchEmitResponse {
   }
 
   if (
+    summary.received !== summary.successful + summary.failed ||
+    (response.status === "success") !== (summary.failed === 0)
+  ) {
+    return false;
+  }
+
+  if (
     (summary.retriable !== undefined && !Number.isInteger(summary.retriable)) ||
     (summary.non_retriable !== undefined && !Number.isInteger(summary.non_retriable)) ||
     (summary.retriable !== undefined && summary.retriable < 0) ||
