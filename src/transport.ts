@@ -1,4 +1,6 @@
 import type { OpenLineageEvent } from "./types.js";
+import { OpenLineageTransportError } from './error-definitions.js';
+
 
 export interface EmitOptions {
   /** Cancels in-flight work; transports should forward it to I/O and check between batch items. */
@@ -30,12 +32,7 @@ export interface EventTransport {
   close?(): Promise<void>;
 }
 
-export class OpenLineageTransportError extends Error {
-  constructor(message: string, options?: ErrorOptions) {
-    super(message, options);
-    this.name = "OpenLineageTransportError";
-  }
-}
+export { OpenLineageTransportError } from './error-definitions.js';
 
 export interface DeliveryProgress {
   readonly unit: "event" | "transport";

@@ -36,9 +36,14 @@
     "README.md",
     "LICENSE",
     "SPEC_SNAPSHOT.md",
+    "THIRD_PARTY_NOTICES.md",
     "CHANGELOG.md"
   ],
   "exports": {
+    "./errors": {
+      "types": "./dist/error-catalog.d.ts",
+      "default": "./dist/error-catalog.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
@@ -68,14 +73,21 @@
     "./spec/facets/*": "./spec/facets/*"
   },
   "scripts": {
+    "lint": "npm run lint:errors",
+    "lint:errors": "node scripts/check-error-contracts.mjs",
     "generate:facets": "node scripts/generate-facets.mjs",
-    "build": "node scripts/clean-dist.mjs && npm run generate:facets && tsc -p tsconfig.json",
+    "build": "node scripts/clean-dist.mjs && npm run generate:facets && npm run generate:validator && tsc -p tsconfig.json && node scripts/copy-event-validator.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && node --test",
     "coverage": "npm run build && node --experimental-test-coverage --test --test-coverage-include='dist/**/*.js'",
-    "prepare": "npm run build"
+    "prepare": "npm run build",
+    "generate:validator": "node scripts/generate-event-validator.mjs"
   },
   "devDependencies": {
+    "@babel/parser": ">=7.29.21",
+    "ajv": ">=8.0.0",
+    "ajv-formats": ">=2.1.1",
+    "esbuild": ">=0.25.0",
     "typescript": "7.0.2"
   }
 }

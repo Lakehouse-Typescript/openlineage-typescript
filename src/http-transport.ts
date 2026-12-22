@@ -1,4 +1,5 @@
 import type { OpenLineageEvent } from "./types.js";
+import { assertValidOpenLineageEvent } from './validation.js';
 import {
   OpenLineageAbortError,
   OpenLineageHttpError,
@@ -23,6 +24,12 @@ export interface HttpTransportOptions {
   headers?: HeadersInit;
   /** Request timeout in milliseconds. Set to `0` to disable the timeout. */
   timeoutMs?: number;
+  /** Number of retries for transient HTTP responses. Defaults to 2. */
+  maxRetries?: number;
+  /** Initial retry delay in milliseconds. Defaults to 100. */
+  retryDelayMs?: number;
+  /** Maximum concurrent requests, including retries. Defaults to 16. */
+  maxConcurrentRequests?: number;
   /** Fetch implementation; defaults to `globalThis.fetch`. */
   fetch?: typeof globalThis.fetch;
 }
@@ -39,6 +46,8 @@ interface PostResponse {
 
 const DEFAULT_TIMEOUT_MS = 5_000;
 const MAX_TIMEOUT_MS = 2_147_483_647;
+const MAX_RETRY_DELAY_MS = 5_000;
+const RETRYABLE_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
 const DEFAULT_EVENT_ENDPOINT = "/api/v1/lineage";
 const DEFAULT_BATCH_ENDPOINT = "/api/v1/lineage/batch";
 
@@ -101,6 +110,30 @@ function requestSignal(parent: AbortSignal | undefined, timeoutMs: number): Requ
   };
 }
 
+function retryAfterMs(response: Response): number | undefined {
+  const value = response.headers?.get("retry-after")?.trim();
+  if (!value) return undefined;
+  if (/^\d+$/.test(value)) return Number(value) * 1000;
+  const date = Date.parse(value);
+  return Number.isFinite(date) ? Math.max(0, date - Date.now()) : undefined;
+}
+
+async function retryDelay(delay: number, signal: AbortSignal): Promise<void> {
+  throwIfAborted(signal);
+  if (delay > 0) {
+    await new Promise<void>((resolve) => {
+      const finish = () => {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", finish);
+        resolve();
+      };
+      const timer = setTimeout(finish, delay);
+      signal.addEventListener("abort", finish, { once: true });
+    });
+  }
+  throwIfAborted(signal);
+}
+
 function isBatchResponse(value: unknown): value is BatchEmitResponse {
   if (typeof value !== "object" || value === null) return false;
   const response = value as Partial<BatchEmitResponse>;
@@ -158,6 +191,11 @@ export class HttpTransport implements EventTransport {
   private readonly fetcher: typeof globalThis.fetch;
   private readonly headers: Headers;
   private readonly timeoutMs: number;
+  private readonly maxRetries: number;
+  private readonly retryDelayMs: number;
+  private readonly maxConcurrentRequests: number;
+  private activeRequests = 0;
+  private readonly waitingRequests = new Set<{ grant(): void }>();
 
   constructor(options: HttpTransportOptions) {
     this.eventUrl = endpointUrl(options.url, options.endpoint ?? DEFAULT_EVENT_ENDPOINT);
@@ -165,12 +203,24 @@ export class HttpTransport implements EventTransport {
     this.fetcher = options.fetch ?? globalThis.fetch;
     this.headers = new Headers(options.headers);
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.maxRetries = options.maxRetries ?? 2;
+    this.retryDelayMs = options.retryDelayMs ?? 100;
+    this.maxConcurrentRequests = options.maxConcurrentRequests ?? 16;
 
     if (typeof this.fetcher !== "function") {
       throw new TypeError("This runtime does not provide fetch; pass a fetch implementation.");
     }
     if (!Number.isFinite(this.timeoutMs) || this.timeoutMs < 0 || this.timeoutMs > MAX_TIMEOUT_MS) {
       throw new RangeError(`timeoutMs must be between 0 and ${MAX_TIMEOUT_MS}.`);
+    }
+    if (!Number.isInteger(this.maxRetries) || this.maxRetries < 0 || this.maxRetries > 10) {
+      throw new RangeError("maxRetries must be an integer between 0 and 10.");
+    }
+    if (!Number.isFinite(this.retryDelayMs) || this.retryDelayMs < 0 || this.retryDelayMs > MAX_RETRY_DELAY_MS) {
+      throw new RangeError(`retryDelayMs must be between 0 and ${MAX_RETRY_DELAY_MS}.`);
+    }
+    if (!Number.isSafeInteger(this.maxConcurrentRequests) || this.maxConcurrentRequests < 1) {
+      throw new RangeError("maxConcurrentRequests must be a positive safe integer.");
     }
 
     if (options.apiKey && !this.headers.has("authorization")) {
@@ -219,6 +269,51 @@ export class HttpTransport implements EventTransport {
     options?: EmitOptions,
     readSuccessfulBody = false,
   ): Promise<PostResponse> {
+    const waiting = this.acquireRequest(options?.signal);
+    if (waiting) await waiting;
+    try {
+      return await this.postRequest(url, body, options, readSuccessfulBody);
+    } finally {
+      const next = this.waitingRequests.values().next().value;
+      if (next) next.grant();
+      else this.activeRequests -= 1;
+    }
+  }
+
+  private acquireRequest(signal?: AbortSignal): Promise<void> | undefined {
+    throwIfAborted(signal);
+    if (this.activeRequests < this.maxConcurrentRequests) {
+      this.activeRequests += 1;
+      return;
+    }
+
+    return new Promise<void>((resolve, reject) => {
+      const onAbort = (): void => {
+        this.waitingRequests.delete(waiter);
+        try {
+          throwIfAborted(signal);
+        } catch (error) {
+          reject(error);
+        }
+      };
+      const waiter = {
+        grant: (): void => {
+          this.waitingRequests.delete(waiter);
+          signal?.removeEventListener("abort", onAbort);
+          resolve();
+        },
+      };
+      this.waitingRequests.add(waiter);
+      signal?.addEventListener("abort", onAbort, { once: true });
+    });
+  }
+
+  private async postRequest(
+    url: string,
+    body: OpenLineageEvent | readonly OpenLineageEvent[],
+    options?: EmitOptions,
+    readSuccessfulBody = false,
+  ): Promise<PostResponse> {
     const headers = new Headers(this.headers);
     if (!headers.has("content-type")) headers.set("content-type", "application/json");
 
@@ -238,12 +333,26 @@ export class HttpTransport implements EventTransport {
       if (serializedBody === undefined) {
         throw new OpenLineageTransportError("OpenLineage payload could not be serialized to JSON.");
       }
-      const response = await this.fetcher(url, {
-        method: "POST",
-        headers,
-        body: serializedBody,
-        signal: request.signal,
-      });
+      const payload: unknown = JSON.parse(serializedBody);
+      if (Array.isArray(body)) {
+        if (!Array.isArray(payload)) throw new OpenLineageTransportError('Invalid OpenLineage batch.');
+        for (const event of payload) assertValidOpenLineageEvent(event);
+      } else {
+        assertValidOpenLineageEvent(payload);
+      }
+      let response: Response;
+      for (let attempt = 0; ; attempt += 1) {
+        response = await this.fetcher(url, {
+          method: "POST", headers, body: serializedBody, signal: request.signal,
+        });
+        throwIfAborted(request.signal);
+        if (attempt >= this.maxRetries || !RETRYABLE_STATUSES.has(response.status)) break;
+        const requestedDelay = retryAfterMs(response);
+        if (requestedDelay !== undefined && requestedDelay > MAX_RETRY_DELAY_MS) break;
+        const delay = Math.max(requestedDelay ?? 0, Math.min(MAX_RETRY_DELAY_MS, this.retryDelayMs * 2 ** attempt));
+        await response.body?.cancel().catch(() => undefined);
+        await retryDelay(delay, request.signal);
+      }
       throwIfAborted(request.signal);
 
       if (response.status === 204 || (response.ok && !readSuccessfulBody)) {

@@ -1,4 +1,5 @@
 import type { OpenLineageEvent } from "./types.js";
+import { assertValidOpenLineageEvent } from './validation.js';
 import {
   OpenLineageDeliveryError,
   OpenLineageDeliveryTimeoutError,
@@ -34,6 +35,7 @@ export class ConsoleTransport implements EventTransport {
     if (line === undefined) {
       throw new OpenLineageTransportError("OpenLineage payload could not be serialized to JSON.");
     }
+    assertValidOpenLineageEvent(JSON.parse(line) as unknown);
     await this.write(line, options);
   }
 

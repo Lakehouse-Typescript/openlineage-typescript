@@ -7,3 +7,4 @@ export * from "./facets.js";
 export * from "./http-transport.js";
 export * from "./transport.js";
 export * from "./types.js";
+export * from './validation.js';

@@ -150,7 +150,7 @@ test("HttpTransport accepts successful event responses without reading their bod
 });
 
 test("HttpTransport wraps HTTP and network failures with useful details", async () => {
-  const httpFailure = transport(async () => fakeResponse(503, "service unavailable", { statusText: "Unavailable" }));
+  const httpFailure = transport(async () => fakeResponse(503, "service unavailable", { statusText: "Unavailable" }), { maxRetries: 0 });
   await assert.rejects(httpFailure.emit(makeEvent()), (error) => {
     assert.ok(error instanceof OpenLineageHttpError);
     assert.equal(error.status, 503);
@@ -169,12 +169,72 @@ test("HttpTransport wraps HTTP and network failures with useful details", async 
 
   const noErrorBody = transport(async () => fakeResponse(500, "", {
     text: async () => { throw new Error("body unavailable"); },
-  }));
+  }), { maxRetries: 0 });
   await assert.rejects(noErrorBody.emit(makeEvent()), (error) => {
     assert.ok(error instanceof OpenLineageHttpError);
     assert.equal(error.responseBody, "");
     return true;
   });
+});
+
+test("retries transient HTTP responses and respects cancellation and server delays", async () => {
+  const requests = [];
+  const http = transport(async (_url, options) => {
+    requests.push(options.body);
+    return fakeResponse([429, 500, 204][requests.length - 1]);
+  }, { retryDelayMs: 0 });
+  await http.emit(makeEvent());
+  assert.equal(requests.length, 3);
+  assert.ok(requests.every((body) => body === requests[0]));
+
+  let attempts = 0;
+  const permanent = transport(async () => { attempts++; return fakeResponse(400); }, { retryDelayMs: 0 });
+  await assert.rejects(permanent.emit(makeEvent()), { status: 400 });
+  assert.equal(attempts, 1);
+
+  const limited = transport(async () => ({
+    ...fakeResponse(429), headers: new Headers({ "retry-after": "60" }),
+  }), { retryDelayMs: 0 });
+  await assert.rejects(limited.emit(makeEvent()), { status: 429 });
+
+  const controller = new AbortController();
+  const cancelled = transport(async () => {
+    setTimeout(() => controller.abort(), 10);
+    return fakeResponse(503);
+  }, { retryDelayMs: 1000 });
+  await assert.rejects(cancelled.emit(makeEvent(), { signal: controller.signal }), OpenLineageAbortError);
+  for (const maxRetries of [-1, 1.5, 11]) {
+    assert.throws(() => transport(async () => fakeResponse(200), { maxRetries }), RangeError);
+  }
+});
+
+test("HttpTransport bounds concurrent requests and cancels queued requests", async () => {
+  const pending = [];
+  const http = transport(() => new Promise((resolve, reject) => pending.push({ resolve, reject })), {
+    maxConcurrentRequests: 2,
+    timeoutMs: 0,
+  });
+  const first = http.emit(makeEvent());
+  const second = http.emit(makeEvent());
+  const controller = new AbortController();
+  const cancelled = assert.rejects(http.emit(makeEvent(), { signal: controller.signal }), OpenLineageAbortError);
+  const last = http.emit(makeEvent());
+  const turn = () => new Promise((resolve) => setImmediate(resolve));
+  await turn();
+  assert.equal(pending.length, 2);
+  controller.abort();
+  await cancelled;
+  const failed = assert.rejects(first, OpenLineageTransportError);
+  pending[0].reject(new Error("connection failed"));
+  await failed;
+  await turn();
+  assert.equal(pending.length, 3);
+  pending[1].resolve(fakeResponse(204));
+  pending[2].resolve(fakeResponse(204));
+  await Promise.all([second, last]);
+  for (const maxConcurrentRequests of [0, -1, 1.5, Infinity]) {
+    assert.throws(() => transport(async () => fakeResponse(200), { maxConcurrentRequests }), RangeError);
+  }
 });
 
 test("HttpTransport reports JSON serialization failures and undefined payloads", async () => {

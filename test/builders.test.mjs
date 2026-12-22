@@ -61,7 +61,7 @@ test("event factories apply event timestamps and versioned schema URLs", () => {
   const run = createRunEvent({
     eventType: "START",
     producer: "https://example.com/producer",
-    run: { runId: "run-id" },
+    run: { runId: "00000000-0000-4000-8000-000000000001" },
     job: { namespace: "example", name: "job" },
   });
   assert.equal(run.schemaURL, RUN_EVENT_SCHEMA_URL);
@@ -69,21 +69,21 @@ test("event factories apply event timestamps and versioned schema URLs", () => {
 
   const date = new Date("2026-02-03T04:05:06.000Z");
   const job = createJobEvent({
-    producer: "producer",
+    producer: "https://example.com/producer",
     job: { namespace: "example", name: "job" },
     eventTime: date,
-    schemaURL: "custom-job-schema",
+    schemaURL: "https://example.com/custom-job-schema",
   });
   assert.equal(job.eventTime, date.toISOString());
-  assert.equal(job.schemaURL, "custom-job-schema");
+  assert.equal(job.schemaURL, "https://example.com/custom-job-schema");
   const jobDefault = createJobEvent({
-    producer: "producer",
+    producer: "https://example.com/producer",
     job: { namespace: "example", name: "job" },
   });
   assert.equal(jobDefault.schemaURL, JOB_EVENT_SCHEMA_URL);
 
   const dataset = createDatasetEvent({
-    producer: "producer",
+    producer: "https://example.com/producer",
     dataset: { namespace: "example", name: "dataset" },
     eventTime: "2026-01-01T00:00:00.000Z",
   });

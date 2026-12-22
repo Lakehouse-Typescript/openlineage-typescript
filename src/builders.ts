@@ -12,6 +12,7 @@ import type {
   RunEvent,
 } from "./types.js";
 import { OPENLINEAGE_SPEC_VERSION } from "./types.js";
+import { assertValidOpenLineageEvent, OpenLineageValidationError } from './validation.js';
 
 const SPEC_SCHEMA_ROOT = `https://openlineage.io/spec/${OPENLINEAGE_SPEC_VERSION.replaceAll(".", "-")}/OpenLineage.json#/$defs`;
 
@@ -44,24 +45,36 @@ function eventTime(value: EventTimestamp | undefined): string {
 function baseEvent<T extends BaseEvent>(
   input: EventFactoryInput<T>,
   defaultSchemaURL: string,
+  kind: 'run' | 'job' | 'dataset',
 ): T {
-  return {
+  const event = {
     ...input,
     eventTime: eventTime(input.eventTime),
     schemaURL: input.schemaURL ?? defaultSchemaURL,
-  } as T;
+  };
+  assertValidOpenLineageEvent(event as unknown);
+  const required = kind === 'run' ? ['run', 'job', 'eventType'] : [kind];
+  const missing = required.find((key) => !Object.hasOwn(event, key));
+  if (missing || (kind === 'job' && Object.hasOwn(event, 'run'))) {
+    throw new OpenLineageValidationError([{
+      path: missing ? `/${missing}` : '/run',
+      keyword: missing ? 'required' : 'not',
+      message: missing ? 'is required' : 'is not allowed',
+    }]);
+  }
+  return event as T;
 }
 
 export function createRunEvent(input: EventFactoryInput<RunEvent>): RunEvent {
-  return baseEvent(input, RUN_EVENT_SCHEMA_URL);
+  return baseEvent(input, RUN_EVENT_SCHEMA_URL, 'run');
 }
 
 export function createJobEvent(input: EventFactoryInput<JobEvent>): JobEvent {
-  return baseEvent(input, JOB_EVENT_SCHEMA_URL);
+  return baseEvent(input, JOB_EVENT_SCHEMA_URL, 'job');
 }
 
 export function createDatasetEvent(input: EventFactoryInput<DatasetEvent>): DatasetEvent {
-  return baseEvent(input, DATASET_EVENT_SCHEMA_URL);
+  return baseEvent(input, DATASET_EVENT_SCHEMA_URL, 'dataset');
 }
 
 type FacetWithMetadata<T extends object> = T extends object

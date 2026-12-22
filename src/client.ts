@@ -1,4 +1,5 @@
 import type { OpenLineageEvent } from "./types.js";
+import { assertValidOpenLineageEvent } from './validation.js';
 import {
   OpenLineageAbortError,
   OpenLineageAggregateDeliveryError,
@@ -27,6 +28,7 @@ export class OpenLineageClient {
 
   async emit(event: OpenLineageEvent, options?: EmitOptions): Promise<void> {
     throwIfAborted(options?.signal);
+    assertValidOpenLineageEvent(event);
     try {
       await this.transport.emit(event, options);
     } catch (error) {
@@ -50,6 +52,7 @@ export class OpenLineageClient {
   ): Promise<BatchEmitResponse | undefined> {
     if (events.length === 0) return undefined;
     throwIfAborted(options?.signal);
+    for (const event of events) assertValidOpenLineageEvent(event);
 
     if (this.transport.emitBatch) {
       let response: BatchEmitResponse | void;
