@@ -2,7 +2,10 @@
 
 A spec-driven OpenLineage SDK for TypeScript and JavaScript. It provides typed run, job, and dataset events, standard facet types, ergonomic event factories, and portable event delivery through `fetch`.
 
-## Highlights
+[Quick start](#create-and-send-a-run-event) · [Development](#development) · [License](LICENSE)
+
+
+## Supported features
 
 - Covers the OpenLineage 2.0.2 event model and all 39 standard facet schemas.
 - Preserves schema-defined extension points in standard facets and supports typed custom facets.
@@ -86,6 +89,12 @@ await client.emit(datasetMetadata);
 
 All event factories supply the current timestamp and the matching versioned schema URL; pass `eventTime` or `schemaURL` when you need explicit values.
 
+Factories and delivery validate events against the included OpenLineage 2.0.2
+schema. Invalid events raise `OpenLineageValidationError` with field paths in
+`issues`. Use `assertValidOpenLineageEvent` to validate external data directly.
+Custom facets are checked for the metadata required by the core schema.
+Job and dataset namespaces must contain a non-whitespace character.
+
 ## Send a batch
 
 ```ts
@@ -110,6 +119,14 @@ When ordered batch delivery stops on an error, `OpenLineageDeliveryError.progres
 ## Timeouts and cancellation
 
 `HttpTransport` uses a 5 second request timeout by default. Set `timeoutMs` to change it or use `0` to disable it. `emit` and `emitBatch` accept an `AbortSignal`; the built-in transports stop at cancellation boundaries, and the HTTP transport also cancels fetch and response-body reads.
+
+Transient HTTP responses are retried twice by default. Set `maxRetries` to
+control the count and `retryDelayMs` to set the initial backoff. The timeout
+covers all attempts. A retried POST can deliver an event more than once.
+
+The transport sends up to 16 requests concurrently by default. Set
+`maxConcurrentRequests` to change the limit. Requests waiting for a slot can be
+cancelled with their signal. The request timeout starts when a slot is available.
 
 Caller cancellation rejects with `OpenLineageAbortError`. An HTTP timeout rejects with `OpenLineageTimeoutError`:
 
@@ -225,3 +242,14 @@ npm run coverage
 ```
 
 CI runs the test suite, and `npm run coverage` prints line, branch, and function coverage for local review.
+
+## Development
+
+Build and check the package from a local checkout.
+
+```sh
+npm install
+npm run build
+npm run typecheck
+npm test
+```
