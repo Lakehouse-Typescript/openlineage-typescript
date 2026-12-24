@@ -47,9 +47,36 @@ interface PostResponse {
 const DEFAULT_TIMEOUT_MS = 5_000;
 const MAX_TIMEOUT_MS = 2_147_483_647;
 const MAX_RETRY_DELAY_MS = 5_000;
+const MAX_ERROR_BODY_BYTES = 16_384;
 const RETRYABLE_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
 const DEFAULT_EVENT_ENDPOINT = "/api/v1/lineage";
 const DEFAULT_BATCH_ENDPOINT = "/api/v1/lineage/batch";
+
+async function readErrorBody(response: Response): Promise<string> {
+  if (!response.body) {
+    const text = await response.text();
+    return text.length > MAX_ERROR_BODY_BYTES ? text.slice(0, MAX_ERROR_BODY_BYTES) + " [truncated]" : text;
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let remaining = MAX_ERROR_BODY_BYTES;
+  let text = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return text + decoder.decode();
+      const part = value.subarray(0, remaining);
+      text += decoder.decode(part, { stream: true });
+      remaining -= part.byteLength;
+      if (remaining === 0) {
+        await reader.cancel().catch(() => undefined);
+        return text + decoder.decode() + " [truncated]";
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
 
 function endpointUrl(baseUrl: string, endpoint: string): string {
   let base: URL;
@@ -362,7 +389,7 @@ export class HttpTransport implements EventTransport {
 
       let responseBody = "";
       try {
-        responseBody = await response.text();
+        responseBody = response.ok ? await response.text() : await readErrorBody(response);
       } catch (cause) {
         if (request.signal.aborted) throw cause;
         if (response.ok) {

@@ -116,6 +116,20 @@ The HTTP transport posts batches to `/api/v1/lineage/batch`. Other transports ca
 
 When ordered batch delivery stops on an error, `OpenLineageDeliveryError.progress` reports zero-based event indexes that completed and the event that failed. This applies to the client's single-event fallback and `ConsoleTransport` batches. `CompositeTransport` reports the same delivery progress for destination indexes; with `{ continueOnFailure: true }`, it throws `OpenLineageAggregateDeliveryError`, which extends `AggregateError`.
 
+### Resume delivery after a lost acknowledgement
+
+Run `node examples/durable-delivery.mjs` after building with Node.js 24.
+The [SQLite outbox example](examples/durable-delivery.mjs) saves a job result
+and its START and COMPLETE events in the same transaction. It reuses the
+original payloads, including their run ID and timestamps, across retries.
+
+The example uses ordered single-event delivery. It removes acknowledged
+rows using event-level `completedIndexes`, reopens the database and retries
+the remaining event. The receiver deduplicates exact payloads, so three
+attempts produce two stored events. For HTTP batch delivery, reconcile the
+response's `failed_events` separately. For composite delivery, track progress
+per destination.
+
 ## Timeouts and cancellation
 
 `HttpTransport` uses a 5 second request timeout by default. Set `timeoutMs` to change it or use `0` to disable it. `emit` and `emitBatch` accept an `AbortSignal`; the built-in transports stop at cancellation boundaries, and the HTTP transport also cancels fetch and response-body reads.

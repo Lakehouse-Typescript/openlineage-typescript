@@ -422,3 +422,21 @@ test("HttpTransport returns transport errors when successful response reads fail
     return true;
   });
 });
+
+test("bounds error response bodies and cancels the remaining stream", async () => {
+  let cancelled = false;
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode("x".repeat(50_000)));
+    },
+    cancel() { cancelled = true; },
+  });
+  const http = transport(async () => new Response(body, { status: 400 }));
+  await assert.rejects(http.emit(makeEvent()), (error) => {
+    assert.ok(error instanceof OpenLineageHttpError);
+    assert.ok(error.responseBody.length < 17_000);
+    assert.match(error.responseBody, /truncated/);
+    return true;
+  });
+  assert.equal(cancelled, true);
+});
