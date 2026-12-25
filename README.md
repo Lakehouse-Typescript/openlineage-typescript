@@ -284,6 +284,39 @@ The transport starts `timeoutMs` after acquiring a slot. Pass an abort signal
 to the emit call to include time spent waiting in the queue in the caller's
 deadline.
 
+## Retry a single destination
+
+This example sends one event to two destinations. The second fails before accepting it. Retry the outstanding destinations using the original event, then close the composite once. For a lost acknowledgement, use a receiver that deduplicates the original payload.
+
+```ts
+import { CompositeTransport, createRunEvent, createRunId, OpenLineageDeliveryError, type EventTransport } from "openlineage";
+
+const event = createRunEvent({
+  eventType: "START", producer: "https://example.com/jobs", run: { runId: createRunId() },
+  job: { namespace: "warehouse", name: "orders" },
+});
+let offline = true;
+const targets: EventTransport[] = ["audit", "catalog"].map(name => ({
+  async emit() {
+    if (name === "catalog" && offline) throw new Error("offline");
+    console.log("accepted", name);
+  },
+  async close() { console.log("closed", name); },
+}));
+const output = new CompositeTransport(targets);
+try {
+  await output.emit(event);
+} catch (error) {
+  if (!(error instanceof OpenLineageDeliveryError) || error.progress.unit !== "transport") throw error;
+  offline = false;
+  for (const [index, target] of targets.entries()) {
+    if (!error.progress.completedIndexes.includes(index)) await target.emit(event);
+  }
+} finally {
+  await output.close();
+}
+```
+
 ## Development
 
 Build and check the package from a local checkout.
