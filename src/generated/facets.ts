@@ -5,54 +5,54 @@ export namespace BaseSubsetDatasetFacetSchema {
   export type BaseSubsetDatasetFacet = InputSubsetInputDatasetFacet | OutputSubsetOutputDatasetFacet;
   export type OutputSubsetOutputDatasetFacet = CoreOutputDatasetFacet & {
     outputCondition: BaseSubsetCondition;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type InputSubsetInputDatasetFacet = CoreInputDatasetFacet & {
     inputCondition: BaseSubsetCondition;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type BaseSubsetCondition = (LocationSubsetCondition | PartitionSubsetCondition | BinarySubsetCondition | CompareSubsetCondition) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
   export type BinarySubsetCondition = {
     left: BaseSubsetCondition;
     right: BaseSubsetCondition;
     type: "binary";
     operator: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type CompareSubsetCondition = {
     type: "compare";
     left: FieldBaseCompareExpression | LiteralCompareExpression;
     right: FieldBaseCompareExpression | LiteralCompareExpression;
     comparison: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type FieldBaseCompareExpression = {
     type: "field";
     field: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type LiteralCompareExpression = {
     type: "literal";
     value: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type PartitionSubsetCondition = {
     type: "partition";
     partitions: Array<{
       identifier?: string;
       dimensions: {
-        [property: string]: JsonValue;
+        [property: string]: JsonValue | undefined;
       };
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     }>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type LocationSubsetCondition = {
     type: "location";
     locations: Array<string>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
 }
 
@@ -71,9 +71,9 @@ export namespace CatalogDatasetFacetSchema {
     catalogProperties?: {
       [property: string]: string;
     };
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -86,13 +86,13 @@ export namespace ColumnLineageDatasetFacetSchema {
         inputFields: Array<InputField>;
         transformationDescription?: string;
         transformationType?: string;
-        [property: string]: JsonValue;
+        [property: string]: JsonValue | undefined;
       };
     };
     dataset?: Array<InputField>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
   export type InputField = {
     namespace: string;
@@ -103,9 +103,9 @@ export namespace ColumnLineageDatasetFacetSchema {
       subtype?: string;
       description?: string;
       masking?: boolean;
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     }>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
 }
 
@@ -125,14 +125,14 @@ export namespace DataQualityAssertionsDatasetFacetSchema {
       content?: string;
       contentType?: string;
       params?: {
-        [property: string]: JsonValue;
+        [property: string]: JsonValue | undefined;
       };
       status?: string;
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     }>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -156,12 +156,12 @@ export namespace DataQualityMetricsDatasetFacetSchema {
         quantiles?: {
           [property: string]: number;
         };
-        [property: string]: JsonValue;
+        [property: string]: JsonValue | undefined;
       };
     };
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -184,12 +184,12 @@ export namespace DataQualityMetricsInputDatasetFacetSchema {
         quantiles?: {
           [property: string]: number;
         };
-        [property: string]: JsonValue;
+        [property: string]: JsonValue | undefined;
       };
     };
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -199,9 +199,9 @@ export namespace DatasetTypeDatasetFacetSchema {
   export type DatasetTypeDatasetFacet = (CoreDatasetFacet & {
     datasetType: string;
     subType?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -210,9 +210,9 @@ export type DatasetTypeDatasetFacet = DatasetTypeDatasetFacetSchema.DatasetTypeD
 export namespace DatasetVersionDatasetFacetSchema {
   export type DatasetVersionDatasetFacet = (CoreDatasetFacet & {
     datasetVersion: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -222,9 +222,9 @@ export namespace DatasourceDatasetFacetSchema {
   export type DatasourceDatasetFacet = (CoreDatasetFacet & {
     name?: string;
     uri?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -234,9 +234,9 @@ export namespace DocumentationDatasetFacetSchema {
   export type DocumentationDatasetFacet = (CoreDatasetFacet & {
     description: string;
     contentType?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -246,9 +246,9 @@ export namespace DocumentationJobFacetSchema {
   export type DocumentationJobFacet = (CoreJobFacet & {
     description: string;
     contentType?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -258,13 +258,13 @@ export namespace EnvironmentVariablesRunFacetSchema {
   export type EnvironmentVariable = {
     name: string;
     value: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type EnvironmentVariablesRunFacet = (CoreRunFacet & {
     environmentVariables: Array<EnvironmentVariable>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -275,9 +275,9 @@ export namespace ErrorMessageRunFacetSchema {
     message: string;
     programmingLanguage: string;
     stackTrace?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -292,9 +292,9 @@ export namespace ExecutionParametersRunFacetSchema {
   };
   export type ExecutionParametersRunFacet = (CoreRunFacet & {
     parameters?: Array<ExecutionParameter>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -304,9 +304,9 @@ export namespace ExternalQueryRunFacetSchema {
   export type ExternalQueryRunFacet = (CoreRunFacet & {
     externalQueryId: string;
     source: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -321,9 +321,9 @@ export namespace ExtractionErrorRunFacetSchema {
       stackTrace?: string;
       task?: string;
       taskNumber?: number;
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     }>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
 }
 
@@ -333,13 +333,13 @@ export namespace HierarchyDatasetFacetSchema {
   export type HierarchyDatasetFacetLevel = {
     type: string;
     name: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type HierarchyDatasetFacet = (CoreDatasetFacet & {
     hierarchy: Array<HierarchyDatasetFacetLevel>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -350,7 +350,7 @@ export namespace InputStatisticsInputDatasetFacetSchema {
     rowCount?: number;
     size?: number;
     fileCount?: number;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
 }
 
@@ -359,12 +359,12 @@ export type InputStatisticsInputDatasetFacet = InputStatisticsInputDatasetFacetS
 export namespace JobDependenciesRunFacetSchema {
   export type RunIdentifier = {
     runId: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type JobIdentifier = {
     namespace: string;
     name: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type JobDependency = {
     job: JobIdentifier;
@@ -372,15 +372,15 @@ export namespace JobDependenciesRunFacetSchema {
     dependency_type?: string;
     sequence_trigger_rule?: string;
     status_trigger_rule?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type JobDependenciesRunFacet = (CoreRunFacet & {
     upstream?: Array<JobDependency>;
     downstream?: Array<JobDependency>;
     trigger_rule?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -395,11 +395,11 @@ export namespace JobTypeJobFacetSchema {
       eventTrigger: string;
       eventContentMode: string;
       windowDuration?: number;
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     };
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -411,11 +411,11 @@ export namespace LifecycleStateChangeDatasetFacetSchema {
     previousIdentifier?: {
       name: string;
       namespace: string;
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     };
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -427,15 +427,15 @@ export namespace LineageFacetSchema {
     fields?: {
       [property: string]: LineageFieldEntry;
     };
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
   export type LineageJobFacet = (CoreJobFacet & {
     entries: Array<LineageEntry>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
   export type LineageEntry = LineageDatasetEntry | LineageJobEntry;
   export type LineageDatasetEntry = {
@@ -446,7 +446,7 @@ export namespace LineageFacetSchema {
     fields?: {
       [property: string]: LineageFieldEntry;
     };
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type LineageJobEntry = (({
     namespace?: string;
@@ -454,7 +454,7 @@ export namespace LineageFacetSchema {
     type: "JOB";
     runId?: string;
     inputs?: Array<LineageInput>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & (
     { namespace?: never } | {
       namespace: string;
@@ -473,7 +473,7 @@ export namespace LineageFacetSchema {
     type: "DATASET";
     field?: string;
     transformations?: Array<LineageTransformation>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type LineageJobInput = (({
     namespace?: string;
@@ -481,7 +481,7 @@ export namespace LineageFacetSchema {
     type: "JOB";
     runId?: string;
     transformations?: Array<LineageTransformation>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & (
     { namespace?: never } | {
       namespace: string;
@@ -495,14 +495,14 @@ export namespace LineageFacetSchema {
   );
   export type LineageFieldEntry = {
     inputs: Array<LineageInput>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type LineageTransformation = {
     type: string;
     subtype?: string;
     description?: string;
     masking?: boolean;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
 }
 
@@ -513,9 +513,9 @@ export namespace NominalTimeRunFacetSchema {
   export type NominalTimeRunFacet = (CoreRunFacet & {
     nominalStartTime: string;
     nominalEndTime?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -526,7 +526,7 @@ export namespace OutputStatisticsOutputDatasetFacetSchema {
     rowCount?: number;
     size?: number;
     fileCount?: number;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
 }
 
@@ -537,11 +537,11 @@ export namespace OwnershipDatasetFacetSchema {
     owners?: Array<{
       name: string;
       type?: string;
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     }>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -552,11 +552,11 @@ export namespace OwnershipJobFacetSchema {
     owners?: Array<{
       name: string;
       type?: string;
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     }>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -569,20 +569,20 @@ export namespace ParentJobFacetSchema {
     facets?: ({
       [property: string]: CoreJobFacet;
     }) & ({
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     });
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type ParentJobFacetRoot = {
     job: ParentJobFacetJob;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type ParentJobFacet = (CoreJobFacet & {
     job: ParentJobFacetJob;
     root?: ParentJobFacetRoot;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -594,9 +594,9 @@ export namespace ParentRunFacetSchema {
     facets?: ({
       [property: string]: CoreRunFacet;
     }) & ({
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     });
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type RootJob = {
     namespace: string;
@@ -604,9 +604,9 @@ export namespace ParentRunFacetSchema {
     facets?: ({
       [property: string]: CoreJobFacet;
     }) & ({
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     });
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type ParentRunFacet = (CoreRunFacet & {
     run: {
@@ -614,9 +614,9 @@ export namespace ParentRunFacetSchema {
       facets?: ({
         [property: string]: CoreRunFacet;
       }) & ({
-        [property: string]: JsonValue;
+        [property: string]: JsonValue | undefined;
       });
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     };
     job: {
       namespace: string;
@@ -624,18 +624,18 @@ export namespace ParentRunFacetSchema {
       facets?: ({
         [property: string]: CoreJobFacet;
       }) & ({
-        [property: string]: JsonValue;
+        [property: string]: JsonValue | undefined;
       });
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     };
     root?: {
       run: RootRun;
       job: RootJob;
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     };
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -646,9 +646,9 @@ export namespace ProcessingEngineRunFacetSchema {
     version: string;
     name?: string;
     openlineageAdapterVersion?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -658,9 +658,9 @@ export namespace SQLJobFacetSchema {
   export type SQLJobFacet = (CoreJobFacet & {
     query: string;
     dialect?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -673,13 +673,13 @@ export namespace SchemaDatasetFacetSchema {
     description?: string;
     ordinal_position?: number;
     fields?: Array<SchemaDatasetFacetFields>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type SchemaDatasetFacet = (CoreDatasetFacet & {
     fields?: Array<SchemaDatasetFacetFields>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -689,9 +689,9 @@ export namespace SourceCodeJobFacetSchema {
   export type SourceCodeJobFacet = (CoreJobFacet & {
     language: string;
     sourceCode: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -707,9 +707,9 @@ export namespace SourceCodeLocationJobFacetSchema {
     tag?: string;
     branch?: string;
     pullRequestNumber?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -719,9 +719,9 @@ export namespace StorageDatasetFacetSchema {
   export type StorageDatasetFacet = (CoreDatasetFacet & {
     storageLayer: string;
     fileFormat?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -733,11 +733,11 @@ export namespace SymlinksDatasetFacetSchema {
       namespace: string;
       name: string;
       type: string;
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     }>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -749,13 +749,13 @@ export namespace TagsDatasetFacetSchema {
     value: string;
     source?: string;
     field?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type TagsDatasetFacet = (CoreDatasetFacet & {
     tags?: Array<TagsDatasetFacetFields>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -766,13 +766,13 @@ export namespace TagsJobFacetSchema {
     key: string;
     value: string;
     source?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type TagsJobFacet = (CoreJobFacet & {
     tags?: Array<TagsJobFacetFields>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -783,13 +783,13 @@ export namespace TagsRunFacetSchema {
     key: string;
     value: string;
     source?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
   export type TagsRunFacet = (CoreRunFacet & {
     tags?: Array<TagsRunFacetFields>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
 }
 
@@ -798,9 +798,9 @@ export type TagsRunFacet = TagsRunFacetSchema.TagsRunFacet;
 export namespace TestRunFacetSchema {
   export type TestRunFacet = (CoreRunFacet & {
     tests: Array<TestExecution>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & ({
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   });
   export type TestExecution = {
     name: string;
@@ -813,9 +813,9 @@ export namespace TestRunFacetSchema {
     content?: string;
     contentType?: string;
     params?: {
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     };
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   };
 }
 
@@ -824,9 +824,9 @@ export type TestRunFacet = TestRunFacetSchema.TestRunFacet;
 export namespace EnvironmentVariablesRunFacetSchema {
   export type EnvironmentVariablesRunFacetInput = object & ({
     environmentVariables: Array<EnvironmentVariable>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -835,18 +835,18 @@ export namespace ErrorMessageRunFacetSchema {
     message: string;
     programmingLanguage: string;
     stackTrace?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
 export namespace ExecutionParametersRunFacetSchema {
   export type ExecutionParametersRunFacetInput = object & ({
     parameters?: Array<ExecutionParameter>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -854,9 +854,9 @@ export namespace ExternalQueryRunFacetSchema {
   export type ExternalQueryRunFacetInput = object & ({
     externalQueryId: string;
     source: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -869,9 +869,9 @@ export namespace ExtractionErrorRunFacetSchema {
       stackTrace?: string;
       task?: string;
       taskNumber?: number;
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     }>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -880,9 +880,9 @@ export namespace JobDependenciesRunFacetSchema {
     upstream?: Array<JobDependency>;
     downstream?: Array<JobDependency>;
     trigger_rule?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -890,9 +890,9 @@ export namespace NominalTimeRunFacetSchema {
   export type NominalTimeRunFacetInput = object & ({
     nominalStartTime: string;
     nominalEndTime?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -903,9 +903,9 @@ export namespace ParentRunFacetSchema {
       facets?: ({
         [property: string]: CoreRunFacet;
       }) & ({
-        [property: string]: JsonValue;
+        [property: string]: JsonValue | undefined;
       });
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     };
     job: {
       namespace: string;
@@ -913,18 +913,18 @@ export namespace ParentRunFacetSchema {
       facets?: ({
         [property: string]: CoreJobFacet;
       }) & ({
-        [property: string]: JsonValue;
+        [property: string]: JsonValue | undefined;
       });
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     };
     root?: {
       run: RootRun;
       job: RootJob;
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     };
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -933,27 +933,27 @@ export namespace ProcessingEngineRunFacetSchema {
     version: string;
     name?: string;
     openlineageAdapterVersion?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
 export namespace TagsRunFacetSchema {
   export type TagsRunFacetInput = object & ({
     tags?: Array<TagsRunFacetFields>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
 export namespace TestRunFacetSchema {
   export type TestRunFacetInput = object & ({
     tests: Array<TestExecution>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -961,9 +961,9 @@ export namespace DocumentationJobFacetSchema {
   export type DocumentationJobFacetInput = Pick<CoreJobFacet, "_deleted"> & ({
     description: string;
     contentType?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -976,20 +976,20 @@ export namespace JobTypeJobFacetSchema {
       eventTrigger: string;
       eventContentMode: string;
       windowDuration?: number;
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     };
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
 export namespace LineageFacetSchema {
   export type LineageJobFacetInput = Pick<CoreJobFacet, "_deleted"> & ({
     entries: Array<LineageEntry>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -998,11 +998,11 @@ export namespace OwnershipJobFacetSchema {
     owners?: Array<{
       name: string;
       type?: string;
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     }>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -1010,9 +1010,9 @@ export namespace ParentJobFacetSchema {
   export type ParentJobFacetInput = Pick<CoreJobFacet, "_deleted"> & ({
     job: ParentJobFacetJob;
     root?: ParentJobFacetRoot;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -1020,9 +1020,9 @@ export namespace SQLJobFacetSchema {
   export type SQLJobFacetInput = Pick<CoreJobFacet, "_deleted"> & ({
     query: string;
     dialect?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -1030,9 +1030,9 @@ export namespace SourceCodeJobFacetSchema {
   export type SourceCodeJobFacetInput = Pick<CoreJobFacet, "_deleted"> & ({
     language: string;
     sourceCode: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -1046,18 +1046,18 @@ export namespace SourceCodeLocationJobFacetSchema {
     tag?: string;
     branch?: string;
     pullRequestNumber?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
 export namespace TagsJobFacetSchema {
   export type TagsJobFacetInput = Pick<CoreJobFacet, "_deleted"> & ({
     tags?: Array<TagsJobFacetFields>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -1072,9 +1072,9 @@ export namespace CatalogDatasetFacetSchema {
     catalogProperties?: {
       [property: string]: string;
     };
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -1085,13 +1085,13 @@ export namespace ColumnLineageDatasetFacetSchema {
         inputFields: Array<InputField>;
         transformationDescription?: string;
         transformationType?: string;
-        [property: string]: JsonValue;
+        [property: string]: JsonValue | undefined;
       };
     };
     dataset?: Array<InputField>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -1113,12 +1113,12 @@ export namespace DataQualityMetricsDatasetFacetSchema {
         quantiles?: {
           [property: string]: number;
         };
-        [property: string]: JsonValue;
+        [property: string]: JsonValue | undefined;
       };
     };
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -1126,18 +1126,18 @@ export namespace DatasetTypeDatasetFacetSchema {
   export type DatasetTypeDatasetFacetInput = Pick<CoreDatasetFacet, "_deleted"> & ({
     datasetType: string;
     subType?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
 export namespace DatasetVersionDatasetFacetSchema {
   export type DatasetVersionDatasetFacetInput = Pick<CoreDatasetFacet, "_deleted"> & ({
     datasetVersion: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -1145,9 +1145,9 @@ export namespace DatasourceDatasetFacetSchema {
   export type DatasourceDatasetFacetInput = Pick<CoreDatasetFacet, "_deleted"> & ({
     name?: string;
     uri?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -1155,18 +1155,18 @@ export namespace DocumentationDatasetFacetSchema {
   export type DocumentationDatasetFacetInput = Pick<CoreDatasetFacet, "_deleted"> & ({
     description: string;
     contentType?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
 export namespace HierarchyDatasetFacetSchema {
   export type HierarchyDatasetFacetInput = Pick<CoreDatasetFacet, "_deleted"> & ({
     hierarchy: Array<HierarchyDatasetFacetLevel>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -1176,11 +1176,11 @@ export namespace LifecycleStateChangeDatasetFacetSchema {
     previousIdentifier?: {
       name: string;
       namespace: string;
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     };
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -1190,9 +1190,9 @@ export namespace LineageFacetSchema {
     fields?: {
       [property: string]: LineageFieldEntry;
     };
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -1201,20 +1201,20 @@ export namespace OwnershipDatasetFacetSchema {
     owners?: Array<{
       name: string;
       type?: string;
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     }>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
 export namespace SchemaDatasetFacetSchema {
   export type SchemaDatasetFacetInput = Pick<CoreDatasetFacet, "_deleted"> & ({
     fields?: Array<SchemaDatasetFacetFields>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -1222,9 +1222,9 @@ export namespace StorageDatasetFacetSchema {
   export type StorageDatasetFacetInput = Pick<CoreDatasetFacet, "_deleted"> & ({
     storageLayer: string;
     fileFormat?: string;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -1234,20 +1234,20 @@ export namespace SymlinksDatasetFacetSchema {
       namespace: string;
       name: string;
       type: string;
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     }>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
 export namespace TagsDatasetFacetSchema {
   export type TagsDatasetFacetInput = Pick<CoreDatasetFacet, "_deleted"> & ({
     tags?: Array<TagsDatasetFacetFields>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -1265,14 +1265,14 @@ export namespace DataQualityAssertionsDatasetFacetSchema {
       content?: string;
       contentType?: string;
       params?: {
-        [property: string]: JsonValue;
+        [property: string]: JsonValue | undefined;
       };
       status?: string;
-      [property: string]: JsonValue;
+      [property: string]: JsonValue | undefined;
     }>;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -1293,12 +1293,12 @@ export namespace DataQualityMetricsInputDatasetFacetSchema {
         quantiles?: {
           [property: string]: number;
         };
-        [property: string]: JsonValue;
+        [property: string]: JsonValue | undefined;
       };
     };
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   } & {
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -1307,14 +1307,14 @@ export namespace InputStatisticsInputDatasetFacetSchema {
     rowCount?: number;
     size?: number;
     fileCount?: number;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
 export namespace BaseSubsetDatasetFacetSchema {
   export type InputSubsetInputDatasetFacetInput = object & ({
     inputCondition: BaseSubsetCondition;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
@@ -1323,14 +1323,14 @@ export namespace OutputStatisticsOutputDatasetFacetSchema {
     rowCount?: number;
     size?: number;
     fileCount?: number;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 
 export namespace BaseSubsetDatasetFacetSchema {
   export type OutputSubsetOutputDatasetFacetInput = object & ({
     outputCondition: BaseSubsetCondition;
-    [property: string]: JsonValue;
+    [property: string]: JsonValue | undefined;
   }) & { _producer?: never; _schemaURL?: never };
 }
 

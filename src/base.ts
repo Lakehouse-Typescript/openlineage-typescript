@@ -1,11 +1,11 @@
 export type JsonPrimitive = string | number | boolean | null;
 
-export type JsonValue = JsonPrimitive | readonly JsonValue[] | { readonly [key: string]: JsonValue };
+export type JsonValue = JsonPrimitive | readonly JsonValue[] | { readonly [key: string]: JsonValue | undefined };
 
 export interface BaseFacet {
   _producer: string;
   _schemaURL: string;
-  [property: string]: JsonValue;
+  [property: string]: JsonValue | undefined;
 }
 
 export type CoreBaseFacet = BaseFacet;

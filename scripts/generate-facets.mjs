@@ -206,7 +206,7 @@ function objectTypeFromSchema(schema) {
   });
 
   if (additionalProperties === true) {
-    lines.push("  [property: string]: JsonValue;");
+    lines.push("  [property: string]: JsonValue | undefined;");
   } else if (additionalProperties && typeof additionalProperties === "object") {
     lines.push(`  [property: string]: ${indentContinuation(typeFromSchema(additionalProperties), 2)};`);
   }
