@@ -1,12 +1,12 @@
 {
   "name": "openlineage",
   "version": "0.1.0",
-  "description": "A spec-driven OpenLineage SDK for TypeScript and JavaScript.",
+  "description": "Create and send OpenLineage events for jobs, runs, and datasets in TypeScript and JavaScript.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Lakehouse-Typescript/openlineage-typescript.git"
   },
-  "homepage": "https://github.com/Lakehouse-Typescript/openlineage-typescript#readme",
+  "homepage": "https://github.com/Lakehouse-Typescript/openlineage-typescript",
   "bugs": {
     "url": "https://github.com/Lakehouse-Typescript/openlineage-typescript/issues"
   },
@@ -31,7 +31,6 @@
   },
   "files": [
     "dist",
-    "src",
     "spec",
     "README.md",
     "LICENSE",
@@ -76,11 +75,12 @@
     "lint": "npm run lint:errors",
     "lint:errors": "node scripts/check-error-contracts.mjs",
     "generate:facets": "node scripts/generate-facets.mjs",
-    "build": "node scripts/clean-dist.mjs && npm run generate:facets && npm run generate:validator && tsc -p tsconfig.json && node scripts/copy-event-validator.mjs",
+    "build": "node scripts/clean-dist.mjs && npm run generate:facets && npm run generate:validator && tsc -p tsconfig.json",
+    "postbuild": "node scripts/copy-event-validator.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && node --test",
     "coverage": "npm run build && node --experimental-test-coverage --test --test-coverage-include='dist/**/*.js'",
-    "prepare": "npm run build",
+    "prepare": "npm run build -- --sourceMap false --declarationMap false",
     "generate:validator": "node scripts/generate-event-validator.mjs"
   },
   "devDependencies": {

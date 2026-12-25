@@ -1,5 +1,7 @@
 # openlineage
 
+Node.js 22.15.0+ · [npm][lh-pkg] · [Ecosystem][lh-hub]
+
 A spec-driven OpenLineage SDK for TypeScript and JavaScript. It provides typed run, job, and dataset events, standard facet types, ergonomic event factories, and portable event delivery through `fetch`.
 
 [Quick start](#create-and-send-a-run-event) · [Development](#development) · [License](LICENSE)
@@ -41,16 +43,20 @@ Bundler-based projects can use `moduleResolution: "Bundler"` with `module: "ESNe
 
 ## Create and send a run event
 
+Save this as `lineage.mts` and run `node --experimental-strip-types lineage.mts`.
+The console prints one JSON event with type `START`, a fresh run ID, and the
+input and output datasets for the `daily-orders` job.
+
 ```ts
 import {
   createRunId,
   createRunEvent,
-  HttpTransport,
+  ConsoleTransport,
   OpenLineageClient,
 } from "openlineage";
 
 const client = new OpenLineageClient({
-  transport: new HttpTransport({ url: "http://localhost:5000" }),
+  transport: new ConsoleTransport(),
 });
 
 const runId = createRunId();
@@ -65,6 +71,16 @@ const start = createRunEvent({
 
 await client.emit(start);
 ```
+
+To send the event to an OpenLineage server, import `HttpTransport` in place
+of `ConsoleTransport` and use `new HttpTransport({ url: "http://localhost:5000" })`
+for the transport. Set the URL to your server’s base address.
+
+To store an event and read it back, try the
+[local Marquez example](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs/blob/main/docs/guides/openlineage-marquez.md).
+It sends a completed run directly to an in-memory Marquez instance.
+
+The next examples reuse `client`, `runId`, and `start` from the first script.
 
 ## Send job and dataset metadata
 
@@ -267,3 +283,6 @@ npm run build
 npm run typecheck
 npm test
 ```
+
+[lh-pkg]: https://www.npmjs.com/package/openlineage
+[lh-hub]: https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs
