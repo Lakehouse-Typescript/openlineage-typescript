@@ -35,8 +35,7 @@
     "README.md",
     "LICENSE",
     "SPEC_SNAPSHOT.md",
-    "THIRD_PARTY_NOTICES.md",
-    "CHANGELOG.md"
+    "THIRD_PARTY_NOTICES.md"
   ],
   "exports": {
     "./errors": {

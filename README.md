@@ -4,7 +4,7 @@ Node.js 22.15.0+ · [npm][lh-pkg] · [Ecosystem][lh-hub]
 
 A spec-driven OpenLineage SDK for TypeScript and JavaScript. It provides typed run, job, and dataset events, standard facet types, ergonomic event factories, and portable event delivery through `fetch`.
 
-[Quick start](#create-and-send-a-run-event) · [Development](#development) · [License](LICENSE)
+[Quick start](#create-and-send-a-run-event) · [Features](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/FEATURES.md) · [Development](#development) · [License](LICENSE)
 
 
 ## Supported features
