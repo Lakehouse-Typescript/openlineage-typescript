@@ -273,6 +273,17 @@ npm run coverage
 
 CI runs the test suite, and `npm run coverage` prints line, branch, and function coverage for local review.
 
+## Size the HTTP request queue
+
+`maxConcurrentRequests` defaults to 16. With a value of two, if request A
+is sleeping before a retry and request B is in flight, request C stays
+queued. A keeps its slot across attempts and backoff. The next waiter takes
+the slot when A or B finishes.
+
+The transport starts `timeoutMs` after acquiring a slot. Pass an abort signal
+to the emit call to include time spent waiting in the queue in the caller's
+deadline.
+
 ## Development
 
 Build and check the package from a local checkout.
