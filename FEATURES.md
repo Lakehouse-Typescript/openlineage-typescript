@@ -1,5 +1,7 @@
 # OpenLineage features
 
+[Quick start](README.md#create-and-send-a-run-event) · [openlineage](README.md)
+
 ## Describe pipeline activity
 
 - Create run, job and dataset events with timestamps, schema URLs and run IDs.

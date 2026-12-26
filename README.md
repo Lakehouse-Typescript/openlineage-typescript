@@ -1,11 +1,10 @@
-# openlineage
+# OpenLineage — Data lineage events for TypeScript
 
-Node.js 22.15.0+ · [npm][lh-pkg] · [Ecosystem][lh-hub]
+Create and send OpenLineage events for jobs, runs, and datasets in TypeScript and JavaScript. Build events with typed factories and standard facets, then deliver them through `fetch`.
 
-A spec-driven OpenLineage SDK for TypeScript and JavaScript. It provides typed run, job, and dataset events, standard facet types, ergonomic event factories, and portable event delivery through `fetch`.
+Node.js 22.15.0+ · [`openlineage` on npm][lh-pkg] · [Ecosystem][lh-hub]
 
 [Quick start](#create-and-send-a-run-event) · [Features](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/FEATURES.md) · [Development](#development) · [License](LICENSE)
-
 
 ## Supported features
 
