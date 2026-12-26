@@ -85,3 +85,20 @@ test('validates nested fields and preserves custom facets and extensions', async
   assert.throws(() => createDatasetEvent({ producer: event.producer, dataset: event.outputs[0] }),
     OpenLineageValidationError);
 });
+
+test('resolves HTTP and fragmentless references only for bundled schema documents', async () => {
+  const { STANDARD_FACET_SCHEMA_URLS } = await import('../dist/index.js');
+  const event = makeEvent();
+  const canonical = STANDARD_FACET_SCHEMA_URLS.dataset.schema;
+  const document = canonical.split('#')[0];
+  const schema = { _producer: event.producer, _schemaURL: canonical, fields: [{ name: 42 }] };
+  event.inputs = [{ ...event.job, facets: { schema } }];
+  for (const url of [canonical, document, document + '#']) {
+    for (const alias of [url, url.replace('https:', 'http:')]) {
+      schema._schemaURL = alias;
+      assert.throws(() => assertValidOpenLineageEvent(event), OpenLineageValidationError);
+    }
+  }
+  schema._schemaURL = document.replace('openlineage.io', 'example.com');
+  assertValidOpenLineageEvent(event);
+});

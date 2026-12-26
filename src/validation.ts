@@ -21,12 +21,24 @@ export class OpenLineageValidationError extends OpenLineageTransportError {
 
 const { event: validateEvent, facets } = validators;
 
+// Each bundled facet has its own versioned schema document. Resolve the
+// document without a fragment and the legacy HTTP spelling locally too.
+// Never infer a schema from a custom facet's key or fetch an arbitrary URL.
+const facetSchemas = new Map(facets);
+for (const [canonical, validate] of facets) {
+  const document = canonical.split('#')[0]!;
+  for (const url of [canonical, document, document + '#']) {
+    facetSchemas.set(url, validate);
+    facetSchemas.set(url.replace(/^https:/, 'http:'), validate);
+  }
+}
+
 function metadataIssues(event: OpenLineageEvent): OpenLineageValidationIssue[] {
   const issues: OpenLineageValidationIssue[] = [];
   const checkFacets = (values: unknown, path: string) => {
     if (!values || typeof values !== 'object') return;
     for (const [key, facet] of Object.entries(values)) {
-      const validate = facets.get(facet?._schemaURL);
+      const validate = facetSchemas.get(facet?._schemaURL);
       if (!validate || validate(facet)) continue;
       const pointer = key.replaceAll('~', '~0').replaceAll('/', '~1');
       for (const error of validate.errors ?? []) {

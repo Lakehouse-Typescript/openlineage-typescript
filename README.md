@@ -109,7 +109,9 @@ All event factories supply the current timestamp and the matching versioned sche
 Factories and delivery validate events against the included OpenLineage 2.0.2
 schema. Invalid events raise `OpenLineageValidationError` with field paths in
 `issues`. Use `assertValidOpenLineageEvent` to validate external data directly.
-Custom facets are checked for the metadata required by the core schema.
+HTTP and fragmentless references to a bundled facet document use the same
+local validator as the canonical URL. Custom facets are checked for the
+metadata required by the core schema.
 Job and dataset namespaces must contain a non-whitespace character.
 
 ## Send a batch
