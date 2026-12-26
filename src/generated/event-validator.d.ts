@@ -1,6 +1,7 @@
 
-declare const validateEvent: {
+type Validator = {
   (value: unknown): boolean;
   errors: readonly { instancePath: string; keyword: string; message?: string }[] | null;
 };
-export default validateEvent;
+declare const validators: { event: Validator; facets: ReadonlyMap<string, Validator> };
+export default validators;

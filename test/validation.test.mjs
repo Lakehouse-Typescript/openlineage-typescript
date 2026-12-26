@@ -46,3 +46,42 @@ test('rejects invalid events before custom or HTTP delivery', async () => {
   await assert.rejects(http.emitBatch([makeEvent(), invalid]), OpenLineageValidationError);
   await assert.rejects(http.emit({ ...makeEvent(), toJSON: () => invalid }), OpenLineageValidationError);
 });
+
+test('checks each registered facet payload against its versioned schema', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { STANDARD_FACET_SCHEMA_URLS } = await import('../dist/index.js');
+  for (const [kind, mapping] of Object.entries(STANDARD_FACET_SCHEMA_URLS)) {
+    for (const [key, url] of Object.entries(mapping)) {
+      const file = new URL(url).pathname.split('/').pop();
+      const schema = JSON.parse(await readFile(new URL('../spec/facets/' + file, import.meta.url), 'utf8'));
+      const definition = schema.$defs[url.split('/').pop()];
+      const event = makeEvent();
+      const invalid = { _schemaURL: url, _producer: event.producer };
+      for (const name of Object.keys(definition.allOf[1].properties)) invalid[name] = null;
+      const facets = { [key]: invalid };
+      if (kind === 'run' || kind === 'job') event[kind].facets = facets;
+      else if (kind === 'dataset') event.inputs = [{ ...event.job, facets }];
+      else event[kind + 's'] = [{ ...event.job, [kind + 'Facets']: facets }];
+      assert.throws(() => assertValidOpenLineageEvent(event), OpenLineageValidationError, url);
+    }
+  }
+});
+
+test('validates nested fields and preserves custom facets and extensions', async () => {
+  const { STANDARD_FACET_SCHEMA_URLS } = await import('../dist/index.js');
+  const event = makeEvent();
+  const schema = {
+    _producer: event.producer, _schemaURL: STANDARD_FACET_SCHEMA_URLS.dataset.schema,
+    fields: [{ name: 'id', extra: true }], metadata: 'extension',
+  };
+  event.outputs = [{ ...event.job, facets: {
+    'my/schema~1': schema,
+    custom: { ...schema, _schemaURL: 'https://example.com/custom', fields: false },
+  } }];
+  assertValidOpenLineageEvent(event);
+  schema.fields[0].name = 42;
+  assert.throws(() => createRunEvent(event), (error) =>
+    error.issues.some(({ path }) => path === '/outputs/0/facets/my~1schema~01/fields/0/name'));
+  assert.throws(() => createDatasetEvent({ producer: event.producer, dataset: event.outputs[0] }),
+    OpenLineageValidationError);
+});

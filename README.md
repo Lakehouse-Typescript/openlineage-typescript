@@ -11,7 +11,7 @@ A spec-driven OpenLineage SDK for TypeScript and JavaScript. It provides typed r
 
 - Covers the OpenLineage 2.0.2 event model and all 39 standard facet schemas.
 - Preserves schema-defined extension points in standard facets and supports typed custom facets.
-- Adds standard facet metadata while checking the required fields defined by each facet schema.
+- Validates standard facet payloads against their bundled schema URLs and preserves custom facets.
 - Creates run, job, and dataset events with consistent timestamps and schema URLs.
 - Generates UUID run IDs through the standard Web Crypto API.
 - Sends single events and event batches through the OpenLineage HTTP API.

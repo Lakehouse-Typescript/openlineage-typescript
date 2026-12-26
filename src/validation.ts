@@ -1,4 +1,4 @@
-import validateEvent from './generated/event-validator.js';
+import validators from './generated/event-validator.js';
 import { OpenLineageTransportError } from './error-definitions.js';
 import type { OpenLineageEvent } from './types.js';
 
@@ -19,31 +19,57 @@ export class OpenLineageValidationError extends OpenLineageTransportError {
   }
 }
 
-function namespaceIssues(event: OpenLineageEvent): OpenLineageValidationIssue[] {
+const { event: validateEvent, facets } = validators;
+
+function metadataIssues(event: OpenLineageEvent): OpenLineageValidationIssue[] {
   const issues: OpenLineageValidationIssue[] = [];
+  const checkFacets = (values: unknown, path: string) => {
+    if (!values || typeof values !== 'object') return;
+    for (const [key, facet] of Object.entries(values)) {
+      const validate = facets.get(facet?._schemaURL);
+      if (!validate || validate(facet)) continue;
+      const pointer = key.replaceAll('~', '~0').replaceAll('/', '~1');
+      for (const error of validate.errors ?? []) {
+        issues.push({
+          path: `${path}/${pointer}${error.instancePath}`,
+          keyword: error.keyword, message: error.message ?? 'is invalid',
+        });
+      }
+    }
+  };
   const check = (entity: unknown, path: string) => {
     if (typeof entity !== 'object' || entity === null ||
         !('namespace' in entity) || typeof entity.namespace !== 'string') return;
+    if ('facets' in entity) checkFacets(entity.facets, path + '/facets');
     if (entity.namespace.trim().length === 0) {
       issues.push({
-        path, keyword: 'pattern', message: 'must contain a non-whitespace character',
+        path: path + '/namespace', keyword: 'pattern', message: 'must contain a non-whitespace character',
       });
     }
   };
-  if ('job' in event) check(event.job, '/job/namespace');
-  if ('dataset' in event) check(event.dataset, '/dataset/namespace');
+  if (event.run) checkFacets(event.run.facets, '/run/facets');
+  if ('job' in event) check(event.job, '/job');
+  if ('dataset' in event) check(event.dataset, '/dataset');
   if ('inputs' in event && Array.isArray(event.inputs)) {
-    event.inputs.forEach((dataset, index) => check(dataset, `/inputs/${index}/namespace`));
+    event.inputs.forEach((dataset, index) => {
+      const path = `/inputs/${index}`;
+      check(dataset, path);
+      checkFacets(dataset?.inputFacets, path + '/inputFacets');
+    });
   }
   if ('outputs' in event && Array.isArray(event.outputs)) {
-    event.outputs.forEach((dataset, index) => check(dataset, `/outputs/${index}/namespace`));
+    event.outputs.forEach((dataset, index) => {
+      const path = `/outputs/${index}`;
+      check(dataset, path);
+      checkFacets(dataset?.outputFacets, path + '/outputFacets');
+    });
   }
   return issues;
 }
 
 export function assertValidOpenLineageEvent(event: unknown): asserts event is OpenLineageEvent {
   if (validateEvent(event)) {
-    const issues = namespaceIssues(event as OpenLineageEvent);
+    const issues = metadataIssues(event as OpenLineageEvent);
     if (issues.length === 0) return;
     throw new OpenLineageValidationError(issues);
   }
