@@ -149,6 +149,18 @@ test("HttpTransport accepts successful event responses without reading their bod
   assert.equal(textCalls, 0);
 });
 
+test("HttpTransport releases unused success bodies even if cleanup fails", async () => {
+  let cancelled = 0;
+  const http = transport(async () => new Response(new ReadableStream({
+    cancel() {
+      cancelled++;
+      throw new Error("stream already closed");
+    },
+  }), { status: 202 }));
+  await http.emit(makeEvent());
+  assert.equal(cancelled, 1);
+});
+
 test("HttpTransport wraps HTTP and network failures with useful details", async () => {
   const httpFailure = transport(async () => fakeResponse(503, "service unavailable", { statusText: "Unavailable" }), { maxRetries: 0 });
   await assert.rejects(httpFailure.emit(makeEvent()), (error) => {
@@ -281,6 +293,52 @@ test("HttpTransport batches support silent and detailed responses", async () => 
   assert.deepEqual(await optionalFields.emitBatch([makeEvent()]), optionalFailureFields);
 });
 
+test("HttpTransport rejects acknowledgements that do not match the submitted batch", async () => {
+  const events = [makeEvent(), makeEvent({ eventType: "COMPLETE" })];
+  const summary = { received: 2, successful: 0, failed: 2 };
+  const partial = { status: "partial_success", summary };
+  const invalid = [
+    batchSuccess,
+    { status: "success", summary: { received: 3, successful: 3, failed: 0 } },
+    { ...partial, failed_events: [{ index: 2 }] },
+    { ...partial, failed_events: [{ index: 0 }, { index: 0 }] },
+    { ...partial, failed_events: [{}, {}, {}] },
+    { ...partial, summary: { ...summary, retriable: 3 } },
+    { ...partial, summary: { ...summary, non_retriable: 3 } },
+    { ...partial, summary: { ...summary, retriable: 1, non_retriable: 0 } },
+    { ...partial, summary: { ...summary, retriable: 2 }, failed_events: [{ retriable: false }] },
+    { ...partial, summary: { ...summary, non_retriable: 2 }, failed_events: [{ retriable: true }] },
+  ];
+  for (const response of invalid) {
+    const http = transport(async () => Response.json(response));
+    await assert.rejects(http.emitBatch(events), {
+      name: "OpenLineageTransportError",
+      message: /invalid response/,
+    }, JSON.stringify(response));
+  }
+});
+
+test("HttpTransport accepts partial failure details and checks the original batch size", async () => {
+  const events = [makeEvent(), makeEvent({ eventType: "COMPLETE" })];
+  const response = {
+    status: "partial_success",
+    summary: { received: 2, successful: 0, failed: 2, retriable: 1 },
+    failed_events: [{ index: 1, retriable: false }],
+  };
+  const http = transport(async () => {
+    events.length = 0;
+    return Response.json(response);
+  });
+  assert.deepEqual(await http.emitBatch(events), response);
+});
+
+test("HttpTransport refuses to send a batch that lost events during serialization", async () => {
+  const events = [makeEvent(), makeEvent({ eventType: "COMPLETE" })];
+  events.toJSON = () => [events[0]];
+  const http = transport(async () => assert.fail("fetch should not run"));
+  await assert.rejects(http.emitBatch(events), /Invalid OpenLineage batch/);
+});
+
 test("HttpTransport reports empty, malformed, and unreadable batch responses", async () => {
   const empty = transport(async () => fakeResponse(200, ""));
   await assert.rejects(empty.emitBatch([makeEvent()]), /empty response body/);
@@ -307,6 +365,7 @@ test("HttpTransport reports empty, malformed, and unreadable batch responses", a
 
 test("HttpTransport rejects invalid batch response shapes", async (context) => {
   const validSummary = { received: 1, successful: 1, failed: 0 };
+  const partial = { status: "partial_success", summary: { received: 1, successful: 0, failed: 1 } };
   const invalidResponses = [
     { ...batchSuccess, status: "failed" },
     { ...batchSuccess, summary: undefined },
@@ -320,12 +379,13 @@ test("HttpTransport rejects invalid batch response shapes", async (context) => {
     { ...batchSuccess, summary: { ...validSummary, retriable: -1 } },
     { ...batchSuccess, summary: { ...validSummary, non_retriable: 1.5 } },
     { ...batchSuccess, failed_events: {} },
-    { ...batchSuccess, failed_events: [null] },
-    { ...batchSuccess, failed_events: [[]] },
-    { ...batchSuccess, failed_events: [{ index: -1 }] },
-    { ...batchSuccess, failed_events: [{ index: 0.5 }] },
-    { ...batchSuccess, failed_events: [{ reason: 3 }] },
-    { ...batchSuccess, failed_events: [{ retriable: "yes" }] },
+    { ...batchSuccess, failed_events: [{ index: 0 }] },
+    { ...partial, failed_events: [null] },
+    { ...partial, failed_events: [[]] },
+    { ...partial, failed_events: [{ index: -1 }] },
+    { ...partial, failed_events: [{ index: 0.5 }] },
+    { ...partial, failed_events: [{ reason: 3 }] },
+    { ...partial, failed_events: [{ retriable: "yes" }] },
   ];
   for (const [index, response] of invalidResponses.entries()) {
     await context.test(`invalid batch response ${index + 1}`, async () => {

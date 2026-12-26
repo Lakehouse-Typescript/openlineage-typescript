@@ -161,7 +161,7 @@ async function retryDelay(delay: number, signal: AbortSignal): Promise<void> {
   throwIfAborted(signal);
 }
 
-function isBatchResponse(value: unknown): value is BatchEmitResponse {
+function isBatchResponse(value: unknown, batchSize: number): value is BatchEmitResponse {
   if (typeof value !== "object" || value === null) return false;
   const response = value as Partial<BatchEmitResponse>;
   const summary = response.summary;
@@ -170,10 +170,9 @@ function isBatchResponse(value: unknown): value is BatchEmitResponse {
     (response.status !== "success" && response.status !== "partial_success") ||
     typeof summary !== "object" ||
     summary === null ||
-    !Number.isInteger(summary.received) ||
+    summary.received !== batchSize ||
     !Number.isInteger(summary.successful) ||
     !Number.isInteger(summary.failed) ||
-    summary.received < 0 ||
     summary.successful < 0 ||
     summary.failed < 0
   ) {
@@ -187,29 +186,42 @@ function isBatchResponse(value: unknown): value is BatchEmitResponse {
     return false;
   }
 
-  if (
-    (summary.retriable !== undefined && !Number.isInteger(summary.retriable)) ||
-    (summary.non_retriable !== undefined && !Number.isInteger(summary.non_retriable)) ||
-    (summary.retriable !== undefined && summary.retriable < 0) ||
-    (summary.non_retriable !== undefined && summary.non_retriable < 0)
-  ) {
+  const { failed, retriable, non_retriable: nonRetriable } = summary;
+  for (const count of [retriable, nonRetriable]) {
+    if (count !== undefined && (!Number.isInteger(count) || count < 0 || count > failed)) return false;
+  }
+  if (retriable !== undefined && nonRetriable !== undefined && retriable + nonRetriable !== failed) {
     return false;
   }
 
-  return (
-    response.failed_events === undefined ||
-    (Array.isArray(response.failed_events) &&
-      response.failed_events.every(
-        (failure) =>
-          typeof failure === "object" &&
-          failure !== null &&
-          !Array.isArray(failure) &&
-          (failure.index === undefined ||
-            (Number.isInteger(failure.index) && failure.index >= 0)) &&
-          (failure.reason === undefined || typeof failure.reason === "string") &&
-          (failure.retriable === undefined || typeof failure.retriable === "boolean"),
-      ))
-  );
+  const failures = response.failed_events;
+  if (failures === undefined) return true;
+  if (!Array.isArray(failures) || failures.length > failed) return false;
+
+  // Details may be incomplete. Only count explicitly classified failures.
+  const indexes = new Set<number>();
+  let retryableCount = 0;
+  let permanentCount = 0;
+  for (const failure of failures) {
+    if (typeof failure !== "object" || failure === null || Array.isArray(failure)) return false;
+    const { index, reason, retriable: canRetry } = failure;
+    if (index !== undefined) {
+      if (!Number.isInteger(index) || index < 0 || index >= batchSize || indexes.has(index)) return false;
+      indexes.add(index);
+    }
+    if (reason !== undefined && typeof reason !== "string") return false;
+    if (canRetry === true) retryableCount++;
+    else if (canRetry === false) permanentCount++;
+    else if (canRetry !== undefined) return false;
+  }
+  // Even one supplied total constrains both categories.
+  if (retriable !== undefined) {
+    return retryableCount <= retriable && permanentCount <= failed - retriable;
+  }
+  if (nonRetriable !== undefined) {
+    return permanentCount <= nonRetriable && retryableCount <= failed - nonRetriable;
+  }
+  return true;
 }
 
 export class HttpTransport implements EventTransport {
@@ -256,16 +268,17 @@ export class HttpTransport implements EventTransport {
   }
 
   async emit(event: OpenLineageEvent, options?: EmitOptions): Promise<void> {
-    await this.post(this.eventUrl, event, options, false);
+    await this.post(this.eventUrl, event, options);
   }
 
   async emitBatch(
     events: readonly OpenLineageEvent[],
     options?: EmitOptions,
   ): Promise<BatchEmitResponse | undefined> {
-    if (events.length === 0) return undefined;
+    const batchSize = events.length;
+    if (batchSize === 0) return undefined;
 
-    const response = await this.post(this.batchUrl, events, options, true);
+    const response = await this.post(this.batchUrl, events, options, batchSize);
     if (response.status === 204) return undefined;
 
     if (!response.body) {
@@ -283,7 +296,7 @@ export class HttpTransport implements EventTransport {
       });
     }
 
-    if (!isBatchResponse(value)) {
+    if (!isBatchResponse(value, batchSize)) {
       throw new OpenLineageTransportError("OpenLineage batch endpoint returned an invalid response.");
     }
 
@@ -294,12 +307,12 @@ export class HttpTransport implements EventTransport {
     url: string,
     body: OpenLineageEvent | readonly OpenLineageEvent[],
     options?: EmitOptions,
-    readSuccessfulBody = false,
+    batchSize?: number,
   ): Promise<PostResponse> {
     const waiting = this.acquireRequest(options?.signal);
     if (waiting) await waiting;
     try {
-      return await this.postRequest(url, body, options, readSuccessfulBody);
+      return await this.postRequest(url, body, options, batchSize);
     } finally {
       const next = this.waitingRequests.values().next().value;
       if (next) next.grant();
@@ -339,7 +352,7 @@ export class HttpTransport implements EventTransport {
     url: string,
     body: OpenLineageEvent | readonly OpenLineageEvent[],
     options?: EmitOptions,
-    readSuccessfulBody = false,
+    batchSize?: number,
   ): Promise<PostResponse> {
     const headers = new Headers(this.headers);
     if (!headers.has("content-type")) headers.set("content-type", "application/json");
@@ -361,8 +374,10 @@ export class HttpTransport implements EventTransport {
         throw new OpenLineageTransportError("OpenLineage payload could not be serialized to JSON.");
       }
       const payload: unknown = JSON.parse(serializedBody);
-      if (Array.isArray(body)) {
-        if (!Array.isArray(payload)) throw new OpenLineageTransportError('Invalid OpenLineage batch.');
+      if (batchSize !== undefined) {
+        if (!Array.isArray(payload) || payload.length !== batchSize) {
+          throw new OpenLineageTransportError("Invalid OpenLineage batch.");
+        }
         for (const event of payload) assertValidOpenLineageEvent(event);
       } else {
         assertValidOpenLineageEvent(payload);
@@ -382,8 +397,9 @@ export class HttpTransport implements EventTransport {
       }
       throwIfAborted(request.signal);
 
-      if (response.status === 204 || (response.ok && !readSuccessfulBody)) {
-        throwIfAborted(request.signal);
+      if (response.status === 204 || (response.ok && batchSize === undefined)) {
+        // Release the stream without delaying an already acknowledged delivery.
+        void response.body?.cancel().catch(() => undefined);
         return { status: response.status, body: "" };
       }
 

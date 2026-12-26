@@ -131,6 +131,12 @@ if (result?.status === "partial_success") {
 
 The HTTP transport posts batches to `/api/v1/lineage/batch`. Other transports can implement `emitBatch` or use the client's ordered single-event fallback.
 
+HTTP 204 returns `undefined`. For a detailed response, `summary.received`
+must match the number of events sent. Failure details can be incomplete, but
+any indexes must be unique, zero-based and within the batch. Contradictory
+counts or invalid indexes raise `OpenLineageTransportError`. Check what the
+server stored before retrying, since some events may already have arrived.
+
 When ordered batch delivery stops on an error, `OpenLineageDeliveryError.progress` reports zero-based event indexes that completed and the event that failed. This applies to the client's single-event fallback and `ConsoleTransport` batches. `CompositeTransport` reports the same delivery progress for destination indexes; with `{ continueOnFailure: true }`, it throws `OpenLineageAggregateDeliveryError`, which extends `AggregateError`.
 
 ## Save events for delivery after a restart
