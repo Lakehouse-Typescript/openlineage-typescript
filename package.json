@@ -54,6 +54,10 @@
       "types": "./dist/facets.d.ts",
       "default": "./dist/facets.js"
     },
+    "./sqlite": {
+      "types": "./dist/sqlite-outbox.d.ts",
+      "default": "./dist/sqlite-outbox.js"
+    },
     "./transport/http": {
       "types": "./dist/http-transport.d.ts",
       "default": "./dist/http-transport.js"
@@ -84,6 +88,7 @@
   },
   "devDependencies": {
     "@babel/parser": ">=7.29.21",
+    "@types/node": "^22.20.8",
     "ajv": ">=8.0.0",
     "ajv-formats": ">=2.1.1",
     "esbuild": ">=0.25.0",

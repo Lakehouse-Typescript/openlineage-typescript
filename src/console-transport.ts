@@ -1,10 +1,9 @@
 import type { OpenLineageEvent } from "./types.js";
-import { assertValidOpenLineageEvent } from './validation.js';
+import { serializeEvent } from "./serialize-event.js";
 import {
   OpenLineageDeliveryError,
   OpenLineageDeliveryTimeoutError,
   OpenLineageTimeoutError,
-  OpenLineageTransportError,
   throwIfAborted,
   type EmitOptions,
   type EventTransport,
@@ -26,16 +25,7 @@ export class ConsoleTransport implements EventTransport {
 
   async emit(event: OpenLineageEvent, options?: EmitOptions): Promise<void> {
     throwIfAborted(options?.signal);
-    let line: string | undefined;
-    try {
-      line = JSON.stringify(event);
-    } catch (cause) {
-      throw new OpenLineageTransportError("Unable to serialize an OpenLineage event.", { cause });
-    }
-    if (line === undefined) {
-      throw new OpenLineageTransportError("OpenLineage payload could not be serialized to JSON.");
-    }
-    assertValidOpenLineageEvent(JSON.parse(line) as unknown);
+    const line = serializeEvent(event);
     await this.write(line, options);
   }
 

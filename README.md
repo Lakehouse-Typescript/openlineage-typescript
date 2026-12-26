@@ -17,6 +17,7 @@ A spec-driven OpenLineage SDK for TypeScript and JavaScript. It provides typed r
 - Sends single events and event batches through the OpenLineage HTTP API.
 - Honors cancellation signals across built-in dispatch and HTTP response processing.
 - Fans events out to multiple destinations with `CompositeTransport`.
+- Saves events in SQLite on Node.js and retries each destination independently after a restart.
 - Supports custom transports and fetch-capable runtimes.
 - Includes the source JSON Schemas used to generate standard facet types.
 
@@ -132,19 +133,70 @@ The HTTP transport posts batches to `/api/v1/lineage/batch`. Other transports ca
 
 When ordered batch delivery stops on an error, `OpenLineageDeliveryError.progress` reports zero-based event indexes that completed and the event that failed. This applies to the client's single-event fallback and `ConsoleTransport` batches. `CompositeTransport` reports the same delivery progress for destination indexes; with `{ continueOnFailure: true }`, it throws `OpenLineageAggregateDeliveryError`, which extends `AggregateError`.
 
-### Resume delivery after a lost acknowledgement
+## Save events for delivery after a restart
 
-Run `node examples/durable-delivery.mjs` after building with Node.js 24.
-The [SQLite outbox example](examples/durable-delivery.mjs) saves a job result
-and its START and COMPLETE events in the same transaction. It reuses the
-original payloads, including their run ID and timestamps, across retries.
+On Node.js 22.15 or newer, use `openlineage/sqlite` to save events in the
+same SQLite transaction as a job result. Each destination has its own queue.
+A catalog outage can leave work pending while the audit log keeps up.
 
-The example uses ordered single-event delivery. It removes acknowledged
-rows using event-level `completedIndexes`, reopens the database and retries
-the remaining event. The receiver deduplicates exact payloads, so three
-attempts produce two stored events. For HTTP batch delivery, reconcile the
-response's `failed_events` separately. For composite delivery, track progress
-per destination.
+This example reuses `start`, `complete` and `runId` from above.
+
+```ts
+import { DatabaseSync } from "node:sqlite";
+import { HttpTransport } from "openlineage";
+import { SqliteOutbox } from "openlineage/sqlite";
+
+const db = new DatabaseSync("jobs.db");
+const outbox = new SqliteOutbox(db);
+db.exec("CREATE TABLE IF NOT EXISTS jobs (run TEXT PRIMARY KEY, rows INTEGER)");
+db.exec("BEGIN");
+try {
+  db.prepare("INSERT INTO jobs VALUES (?, ?)").run(runId, 42);
+  outbox.enqueue([start, complete], ["catalog", "audit"]);
+  db.exec("COMMIT");
+} catch (error) {
+  db.exec("ROLLBACK");
+  throw error;
+}
+
+const catalog = new HttpTransport({ url: "http://localhost:5000" });
+try {
+  const results = await Promise.allSettled([
+    outbox.flush("catalog", catalog),
+    outbox.flush("audit", new ConsoleTransport()),
+  ]);
+  for (const result of results) {
+    if (result.status === "rejected") console.error(result.reason);
+  }
+  console.log("Pending deliveries", outbox.pending());
+} finally {
+  db.close();
+}
+```
+
+On restart, reopen the same file and call `flush` for each destination with
+its original name and transport. Enqueue each batch once. The outbox
+saves the serialized events, including their run IDs and timestamps.
+It never stores transport configuration. The caller owns the database
+and transports and schedules flushes.
+
+- `enqueue(eventOrBatch, names)` validates and saves all deliveries atomically.
+  For an existing client, use `outbox.transport(["catalog", "audit"])` as its
+  transport. A successful emit means the events were queued locally.
+- `flush(name, transport, { limit, leaseMs, signal })` sends up to 100 events
+  by default. It calls `emit` in order and removes each acknowledged delivery.
+  A failure rejects the call and leaves the failed event first for retry.
+  Run flushes outside application transactions. Use a separate connection
+  if the application holds transactions open across asynchronous work.
+- The result is `{ delivered, busy }`. When another worker holds the first
+  event, `busy` is true. A crashed worker's claim expires after 60 seconds
+  by default. Set `leaseMs` longer than one send including retries.
+  `pending()` returns a map of nonempty destinations, including in-flight work.
+
+Delivery is **at least once**. A lost acknowledgement or an expired claim
+can cause a duplicate. Use a receiver that deduplicates replays. Run
+`node examples/durable-delivery.mjs` after building to try the
+[recovery example](examples/durable-delivery.mjs).
 
 ## Timeouts and cancellation
 

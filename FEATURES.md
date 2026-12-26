@@ -12,6 +12,7 @@
 
 ## Handle partial delivery
 
+- [Queue events in SQLite](README.md#save-events-for-delivery-after-a-restart) and resume each destination independently after a restart.
 - Inspect completed and failed indexes to retry the remaining destinations.
 - Bound the request queue, apply timeouts and cancel delivery through an abort signal.
 
