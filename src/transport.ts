@@ -167,3 +167,19 @@ export class OpenLineageHttpError extends OpenLineageTransportError {
     this.responseBody = responseBody;
   }
 }
+
+/** Match OpenLineageHttpError and optionally narrow its status. */
+export function isOpenLineageHttpError<
+  Value extends OpenLineageHttpError['status'],
+>(
+  error: unknown, status: Value, ...others: Value[]
+): error is OpenLineageHttpError & { readonly status: Value };
+export function isOpenLineageHttpError(
+  error: unknown, ...statuses: OpenLineageHttpError['status'][]
+): error is OpenLineageHttpError;
+export function isOpenLineageHttpError(
+  error: unknown, ...statuses: OpenLineageHttpError['status'][]
+): error is OpenLineageHttpError {
+  return error instanceof OpenLineageHttpError &&
+    (statuses.length === 0 || statuses.includes(error.status));
+}

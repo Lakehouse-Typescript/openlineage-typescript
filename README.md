@@ -396,6 +396,12 @@ scope exit.
 The client closes its transport. When you give a composite transport to a client, let
 the client own cleanup.
 
+## Narrow caught errors
+
+Import `isOpenLineageHttpError` from `openlineage` or `openlineage/errors`.
+`isOpenLineageHttpError(error, 429)` narrows `error.status` to `429`. Pass
+several values to match any of them, or just `error` to match the class.
+
 ## Development
 
 Build and check the package from a local checkout.
