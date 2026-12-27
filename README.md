@@ -115,6 +115,11 @@ Job and dataset namespaces must contain a non-whitespace character.
 
 ## Send a batch
 
+To send both events together, replace `await client.emit(start)` in
+`lineage.mts` with the block below. The two events share a run ID so a
+lineage server can match the finish to the start. Generate a fresh ID on
+the next execution of the job.
+
 ```ts
 const complete = createRunEvent({
   eventType: "COMPLETE",
