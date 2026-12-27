@@ -4,7 +4,7 @@ Create and send OpenLineage events for jobs, runs, and datasets in TypeScript an
 
 Node.js 22.15.0+ · [`openlineage` on npm][lh-pkg] · [Ecosystem][lh-hub]
 
-[Quick start](#create-and-send-a-run-event) · [Features](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/FEATURES.md) · [Development](#development) · [License](LICENSE)
+[Quick start](#create-and-send-a-run-event) · [Send a batch](#send-a-batch) · [Durable delivery](#save-events-for-delivery-after-a-restart) · [Features](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/FEATURES.md) · [Development](#development) · [License](LICENSE)
 
 ## Supported features
 
@@ -42,6 +42,9 @@ The package publishes declarations through its export map. For Node.js projects,
 Bundler-based projects can use `moduleResolution: "Bundler"` with `module: "ESNext"`.
 
 ## Create and send a run event
+
+Use the console transport to inspect the event locally. When reporting a
+run to a lineage service, keep one run ID for its start and completion.
 
 Save this as `lineage.mts` and run `node --experimental-strip-types lineage.mts`.
 The console prints one JSON event with type `START`, a fresh run ID, and the
@@ -138,8 +141,8 @@ if (result?.status === "partial_success") {
 The HTTP transport posts batches to `/api/v1/lineage/batch`. Other transports can implement `emitBatch` or use the client's ordered single-event fallback.
 
 HTTP 204 returns `undefined`. For a detailed response, `summary.received`
-must match the number of events sent. Failure details can be incomplete, but
-any indexes must be unique, zero-based and within the batch. Contradictory
+must match the number of events sent. The server can report a subset of failure details.
+Each reported index must be unique, zero-based and within the batch. Contradictory
 counts or invalid indexes raise `OpenLineageTransportError`. Check what the
 server stored before retrying, since some events may already have arrived.
 
@@ -189,8 +192,8 @@ try {
 On restart, reopen the same file and call `flush` for each destination with
 its original name and transport. Enqueue each batch once. The outbox
 saves the serialized events, including their run IDs and timestamps.
-It never stores transport configuration. The caller owns the database
-and transports and schedules flushes.
+Transport configuration stays with the caller, who manages the database,
+transports and flush schedule.
 
 - `enqueue(eventOrBatch, names)` validates and saves all deliveries atomically.
   For an existing client, use `outbox.transport(["catalog", "audit"])` as its
@@ -222,15 +225,19 @@ The transport sends up to 16 requests concurrently by default. Set
 `maxConcurrentRequests` to change the limit. Requests waiting for a slot can be
 cancelled with their signal. The request timeout starts when a slot is available.
 
-Caller cancellation rejects with `OpenLineageAbortError`. An HTTP timeout rejects with `OpenLineageTimeoutError`:
+Caller cancellation rejects with `OpenLineageAbortError`. An HTTP timeout rejects with `OpenLineageTimeoutError`.
 
 Cancellation during ordered batch fallback or composite fan-out uses `OpenLineageDeliveryAbortError`, which extends `OpenLineageAbortError` and includes the completed indexes. Timeouts in those paths use `OpenLineageDeliveryTimeoutError`, which extends `OpenLineageTimeoutError`.
 
+To include time in the request queue, give the caller a deadline. This example
+reuses `start` from the quick start and allows 15 seconds overall, including
+up to 10 seconds for HTTP attempts and retry delays.
+
 ```ts
-const transport = new HttpTransport({
-  url: "http://localhost:5000",
-  timeoutMs: 10_000,
-});
+import { HttpTransport } from "openlineage/transport/http";
+
+const http = new HttpTransport({ url: "http://localhost:5000", timeoutMs: 10_000 });
+await http.emit(start, { signal: AbortSignal.timeout(15_000) });
 ```
 
 ## Standard and custom facets

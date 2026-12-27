@@ -500,3 +500,24 @@ test("bounds error response bodies and cancels the remaining stream", async () =
   });
   assert.equal(cancelled, true);
 });
+
+test("canceling a stalled response releases the request slot for the next batch", async () => {
+  for (const status of [200, 400]) {
+    const reading = Promise.withResolvers();
+    const body = new ReadableStream({
+      pull() { reading.resolve(); },
+      cancel() { return new Promise(() => {}); },
+    }, { highWaterMark: 0 });
+    let calls = 0;
+    const http = transport(async () => ++calls === 1 ? new Response(body, { status }) : Response.json(batchSuccess),
+      { maxConcurrentRequests: 1, timeoutMs: 0 });
+    const controller = new AbortController();
+    const first = http.emitBatch([makeEvent()], { signal: controller.signal });
+    await reading.promise;
+    const second = http.emitBatch([makeEvent()]);
+    controller.abort("stop reading");
+    await assert.rejects(first, OpenLineageAbortError);
+    assert.equal(body.locked, false);
+    assert.deepEqual(await second, batchSuccess);
+  }
+});

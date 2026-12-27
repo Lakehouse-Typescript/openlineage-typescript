@@ -52,28 +52,33 @@ const RETRYABLE_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
 const DEFAULT_EVENT_ENDPOINT = "/api/v1/lineage";
 const DEFAULT_BATCH_ENDPOINT = "/api/v1/lineage/batch";
 
-async function readErrorBody(response: Response): Promise<string> {
+async function readResponseBody(response: Response, signal: AbortSignal): Promise<string> {
+  const limit = response.ok ? Infinity : MAX_ERROR_BODY_BYTES;
   if (!response.body) {
     const text = await response.text();
-    return text.length > MAX_ERROR_BODY_BYTES ? text.slice(0, MAX_ERROR_BODY_BYTES) + " [truncated]" : text;
+    return text.length > limit ? text.slice(0, limit) + " [truncated]" : text;
   }
   const reader = response.body.getReader();
+  const cancel = (): void => { void reader.cancel(signal.reason).catch(() => undefined); };
+  signal.addEventListener("abort", cancel, { once: true });
   const decoder = new TextDecoder();
-  let remaining = MAX_ERROR_BODY_BYTES;
+  let remaining = limit;
   let text = "";
   try {
     for (;;) {
       const { done, value } = await reader.read();
+      throwIfAborted(signal);
       if (done) return text + decoder.decode();
-      const part = value.subarray(0, remaining);
+      const part = value.byteLength <= remaining ? value : value.subarray(0, remaining);
       text += decoder.decode(part, { stream: true });
       remaining -= part.byteLength;
       if (remaining === 0) {
-        await reader.cancel().catch(() => undefined);
+        cancel();
         return text + decoder.decode() + " [truncated]";
       }
     }
   } finally {
+    signal.removeEventListener("abort", cancel);
     reader.releaseLock();
   }
 }
@@ -387,12 +392,15 @@ export class HttpTransport implements EventTransport {
         response = await this.fetcher(url, {
           method: "POST", headers, body: serializedBody, signal: request.signal,
         });
-        throwIfAborted(request.signal);
+        if (request.signal.aborted) {
+          void response.body?.cancel(request.signal.reason).catch(() => undefined);
+          throwIfAborted(request.signal);
+        }
         if (attempt >= this.maxRetries || !RETRYABLE_STATUSES.has(response.status)) break;
         const requestedDelay = retryAfterMs(response);
         if (requestedDelay !== undefined && requestedDelay > MAX_RETRY_DELAY_MS) break;
         const delay = Math.max(requestedDelay ?? 0, Math.min(MAX_RETRY_DELAY_MS, this.retryDelayMs * 2 ** attempt));
-        await response.body?.cancel().catch(() => undefined);
+        void response.body?.cancel().catch(() => undefined);
         await retryDelay(delay, request.signal);
       }
       throwIfAborted(request.signal);
@@ -405,7 +413,7 @@ export class HttpTransport implements EventTransport {
 
       let responseBody = "";
       try {
-        responseBody = response.ok ? await response.text() : await readErrorBody(response);
+        responseBody = await readResponseBody(response, request.signal);
       } catch (cause) {
         if (request.signal.aborted) throw cause;
         if (response.ok) {

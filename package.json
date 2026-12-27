@@ -37,6 +37,7 @@
     "SPEC_SNAPSHOT.md",
     "THIRD_PARTY_NOTICES.md"
   ],
+  "main": "./dist/index.js",
   "exports": {
     "./errors": {
       "types": "./dist/error-catalog.d.ts",
@@ -72,7 +73,8 @@
     },
     "./spec/OpenLineage.json": "./spec/OpenLineage.json",
     "./spec/OpenLineage.yml": "./spec/OpenLineage.yml",
-    "./spec/facets/*": "./spec/facets/*"
+    "./spec/facets/*": "./spec/facets/*",
+    "./package.json": "./package.json"
   },
   "scripts": {
     "lint": "npm run lint:errors",
