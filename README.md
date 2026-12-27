@@ -407,5 +407,16 @@ npm run typecheck
 npm test
 ```
 
+### Track progress across cancellation
+
+Use the transport error’s progress information to see how far delivery got.
+The fixtures check that cancellation and timeout keep the original reason
+alongside that progress.
+
+```sh
+npm run build
+node --test test/transport.test.mjs
+```
+
 [lh-pkg]: https://www.npmjs.com/package/openlineage
 [lh-hub]: https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs
