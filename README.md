@@ -388,6 +388,14 @@ try {
 }
 ```
 
+## Resource cleanup
+
+Use `await using` with `OpenLineageClient` and `CompositeTransport` to call `close()` on
+scope exit.
+
+The client closes its transport. When you give a composite transport to a client, let
+the client own cleanup.
+
 ## Development
 
 Build and check the package from a local checkout.
