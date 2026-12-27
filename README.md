@@ -235,6 +235,11 @@ const transport = new HttpTransport({
 
 ## Standard and custom facets
 
+Append this example to the first script after `await client.emit(start)`.
+It finishes the same run with a quality score and an output schema. Use
+this completion event in place of the plain `COMPLETE` event in the batch
+example.
+
 Standard facets have generated types based on the included OpenLineage schemas. For example, `SchemaDatasetFacet` models a dataset schema facet, and `SQLJobFacet` models a SQL job facet.
 
 Custom facets use the OpenLineage base facet fields and can carry application-specific data:
@@ -278,6 +283,8 @@ const enrichedRun = createRunEvent({
     facets: { schema },
   }],
 });
+
+await client.emit(enrichedRun);
 ```
 
 `withStandardFacetMetadata` selects the immutable schema URL for the chosen standard facet and supplies the producer metadata.
