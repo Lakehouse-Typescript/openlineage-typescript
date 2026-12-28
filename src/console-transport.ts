@@ -1,5 +1,5 @@
 import type { OpenLineageEvent } from "./types.js";
-import { serializeEvent } from "./serialize-event.js";
+import { capturesOnCall, serializeEvent } from "./serialize-event.js";
 import {
   OpenLineageDeliveryError,
   OpenLineageDeliveryTimeoutError,
@@ -14,6 +14,10 @@ export type ConsoleWriter =
   | ((line: string, options?: EmitOptions) => PromiseLike<unknown>);
 
 export class ConsoleTransport implements EventTransport {
+  static {
+    capturesOnCall.add(this.prototype.emit).add(this.prototype.emitBatch);
+  }
+
   private readonly write: ConsoleWriter;
 
   constructor(write: ConsoleWriter = (line) => console.info(line)) {

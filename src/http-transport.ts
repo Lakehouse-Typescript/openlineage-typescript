@@ -1,5 +1,5 @@
 import type { OpenLineageEvent } from "./types.js";
-import { serializeBatch, serializeEvent } from "./serialize-event.js";
+import { capturesOnCall, serializeBatch, serializeEvent } from "./serialize-event.js";
 import {
   OpenLineageAbortError,
   OpenLineageHttpError,
@@ -241,6 +241,10 @@ function isBatchResponse(value: unknown, batchSize: number): value is BatchEmitR
 }
 
 export class HttpTransport implements EventTransport {
+  static {
+    capturesOnCall.add(this.prototype.emit).add(this.prototype.emitBatch);
+  }
+
   private readonly eventUrl: string;
   private readonly batchUrl: string;
   private readonly fetcher: typeof globalThis.fetch;

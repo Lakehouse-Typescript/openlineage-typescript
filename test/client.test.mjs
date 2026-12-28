@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { OpenLineageClient } from "../dist/client.js";
+import { ConsoleTransport } from "../dist/console-transport.js";
+import { OpenLineageValidationError } from "../dist/validation.js";
 import {
   OpenLineageAbortError,
   OpenLineageAggregateDeliveryError,
@@ -49,6 +51,89 @@ test("client emit stops before transport when already aborted", async () => {
     name: "OpenLineageAbortError",
     message: "cancel before emit",
   });
+  assert.equal(calls, 0);
+});
+
+test("single and native batch delivery capture nested data before the caller reuses it", async () => {
+  const ready = deferred();
+  const received = [];
+  const client = new OpenLineageClient({
+    transport: {
+      async emit(event) {
+        await ready.promise;
+        received.push(event);
+      },
+      async emitBatch(events) {
+        await ready.promise;
+        received.push(...events);
+      },
+    },
+  });
+  const event = makeEvent({ inputs: [{ namespace: "warehouse", name: "orders" }] });
+  const events = [event, makeEvent({ eventType: "COMPLETE" })];
+  const expected = structuredClone([event, ...events]);
+  const pending = [client.emit(event), client.emitBatch(events)];
+  event.job.name = "another job";
+  event.eventType = "COMPLETE";
+  event.inputs[0].name = "customers";
+  events.length = 0;
+  ready.resolve();
+  await Promise.all(pending);
+  assert.deepEqual(received, expected);
+  received[0].job.name = "changed by destination";
+  assert.equal(received[1].job.name, expected[1].job.name);
+  assert.equal(event.job.name, "another job");
+});
+
+test("custom transport methods receive validated JSON, including overrides of built-in methods", async () => {
+  const received = [];
+  class DeferredConsole extends ConsoleTransport {
+    async emit(event) {
+      await Promise.resolve();
+      received.push(event);
+    }
+    async emitBatch(events) {
+      await Promise.resolve();
+      received.push(...events);
+    }
+  }
+  const client = new OpenLineageClient({ transport: new DeferredConsole() });
+  const invalid = { ...makeEvent(), toJSON: () => ({}) };
+  await assert.rejects(client.emit(invalid), OpenLineageValidationError);
+  await assert.rejects(client.emitBatch([makeEvent(), invalid]), OpenLineageValidationError);
+  const batch = [makeEvent()];
+  batch.toJSON = () => [];
+  await assert.rejects(client.emitBatch(batch), /Invalid OpenLineage batch/);
+  const wire = makeEvent({ eventType: "COMPLETE" });
+  const event = { ...makeEvent(), toJSON: () => wire };
+  await client.emit(event);
+  await client.emitBatch([event]);
+  assert.deepEqual(received, [wire, wire]);
+});
+
+test("cancelling while capturing JSON stops custom delivery", async () => {
+  let calls = 0;
+  const client = new OpenLineageClient({
+    transport: {
+      async emit() { calls++; },
+      async emitBatch() { calls++; },
+    },
+  });
+  for (const batch of [true, false]) {
+    const controller = new AbortController();
+    const event = {
+      ...makeEvent(),
+      toJSON() {
+        controller.abort("cancelled while capturing");
+        return makeEvent();
+      },
+    };
+    const options = { signal: controller.signal };
+    await assert.rejects(batch ? client.emitBatch([event], options) : client.emit(event, options), {
+      name: "OpenLineageAbortError",
+      message: "cancelled while capturing",
+    });
+  }
   assert.equal(calls, 0);
 });
 

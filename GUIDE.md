@@ -74,7 +74,9 @@ if (result?.status === "partial_success") {
 
 The HTTP transport posts batches to `/api/v1/lineage/batch`. Other transports can implement `emitBatch` or use the client's ordered single-event fallback.
 
-The client captures the whole batch before ordered fallback begins.
+The client captures events when you call `emit` or `emitBatch`. You can reuse
+the event objects and batch array immediately. Custom transports receive a
+validated JSON snapshot and the original cancellation signal.
 `ConsoleTransport` validates all lines before the first write.
 `CompositeTransport` captures the event once and gives each destination
 its own copy. A destination can enrich its copy independently.

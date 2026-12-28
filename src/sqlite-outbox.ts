@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { OpenLineageClient } from "./client.js";
-import { serializeEvent } from "./serialize-event.js";
+import { capturesOnCall, serializeEvent } from "./serialize-event.js";
 import {
   OpenLineageTransportError,
   throwIfAborted,
@@ -99,6 +99,7 @@ export class SqliteOutbox {
       throwIfAborted(options?.signal);
       this.enqueue(events, names);
     };
+    capturesOnCall.add(save);
     return { emit: save, emitBatch: save };
   }
 

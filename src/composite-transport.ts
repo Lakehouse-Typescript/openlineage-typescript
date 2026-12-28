@@ -1,5 +1,5 @@
 import type { OpenLineageEvent } from "./types.js";
-import { serializeEvent } from "./serialize-event.js";
+import { capturesOnCall, serializeEvent } from "./serialize-event.js";
 import {
   OpenLineageAggregateDeliveryError,
   OpenLineageDeliveryError,
@@ -15,6 +15,10 @@ export interface CompositeTransportOptions {
 }
 
 export class CompositeTransport implements EventTransport {
+  static {
+    capturesOnCall.add(this.prototype.emit);
+  }
+
   private readonly transports: readonly EventTransport[];
   private readonly continueOnFailure: boolean;
 

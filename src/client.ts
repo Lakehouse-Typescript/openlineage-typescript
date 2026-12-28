@@ -1,5 +1,5 @@
 import type { OpenLineageEvent } from "./types.js";
-import { snapshotEvent } from "./serialize-event.js";
+import { capturesOnCall, snapshotBatch, snapshotEvent } from "./serialize-event.js";
 import { assertValidOpenLineageEvent } from './validation.js';
 import {
   OpenLineageAbortError,
@@ -31,7 +31,10 @@ export class OpenLineageClient {
     throwIfAborted(options?.signal);
     assertValidOpenLineageEvent(event);
     try {
-      await this.transport.emit(event, options);
+      const emit = this.transport.emit;
+      const payload = capturesOnCall.has(emit) ? event : snapshotEvent(event);
+      throwIfAborted(options?.signal);
+      await emit.call(this.transport, payload, options);
     } catch (error) {
       if (options?.signal?.aborted) {
         if (error instanceof OpenLineageAbortError || error instanceof OpenLineageTimeoutError) {
@@ -55,10 +58,13 @@ export class OpenLineageClient {
     throwIfAborted(options?.signal);
     for (const event of events) assertValidOpenLineageEvent(event);
 
-    if (this.transport.emitBatch) {
+    const emitBatch = this.transport.emitBatch;
+    if (emitBatch) {
       let response: BatchEmitResponse | void;
       try {
-        response = await this.transport.emitBatch(events, options);
+        const payload = capturesOnCall.has(emitBatch) ? events : snapshotBatch(events);
+        throwIfAborted(options?.signal);
+        response = await emitBatch.call(this.transport, payload, options);
       } catch (error) {
         if (options?.signal?.aborted) {
           if (error instanceof OpenLineageAbortError || error instanceof OpenLineageTimeoutError) {
