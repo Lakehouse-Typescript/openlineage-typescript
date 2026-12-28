@@ -6,7 +6,7 @@
     "type": "git",
     "url": "git+https://github.com/Lakehouse-Typescript/openlineage-typescript.git"
   },
-  "homepage": "https://github.com/Lakehouse-Typescript/openlineage-typescript",
+  "homepage": "https://github.com/Lakehouse-Typescript/openlineage-typescript#readme",
   "bugs": {
     "url": "https://github.com/Lakehouse-Typescript/openlineage-typescript/issues"
   },
@@ -33,6 +33,8 @@
     "dist",
     "spec",
     "README.md",
+    "FEATURES.md",
+    "GUIDE.md",
     "LICENSE",
     "SPEC_SNAPSHOT.md",
     "THIRD_PARTY_NOTICES.md"
