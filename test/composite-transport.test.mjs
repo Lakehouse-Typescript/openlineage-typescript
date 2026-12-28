@@ -27,8 +27,39 @@ test("CompositeTransport sends events in order and forwards options", async () =
   }));
   await new CompositeTransport(transports).emit(makeEvent(), options);
   assert.deepEqual(order.map(([index]) => index), [0, 1, 2]);
-  assert.ok(order.every(([, event]) => event === order[0][1]));
+  assert.deepEqual(order.map(([, event]) => event), [makeEvent(), makeEvent(), makeEvent()]);
+  assert.equal(new Set(order.map(([, event]) => event)).size, 3);
   assert.ok(order.every(([, , receivedOptions]) => receivedOptions === options));
+});
+
+test("CompositeTransport gives all destinations the event as it was emitted", async () => {
+  const event = makeEvent();
+  const received = [];
+  const destination = { async emit(value) { received.push([value.eventType, value.job.name]); } };
+  const pending = new CompositeTransport([destination, destination]).emit(event);
+  event.eventType = "COMPLETE";
+  event.job.name = "later";
+  await pending;
+  assert.deepEqual(received, [["START", "job"], ["START", "job"]]);
+});
+
+test("CompositeTransport isolates destination edits and serializes the caller's event once", async () => {
+  const original = makeEvent({ inputs: [{ namespace: "warehouse", name: "orders" }] });
+  let serializations = 0;
+  const event = { ...original, toJSON() { serializations++; return original; } };
+  const deliveries = [];
+  const destination = {
+    async emit(value) {
+      deliveries.push([value.eventType, value.job.name, value.inputs[0].name]);
+      value.eventType = "COMPLETE";
+      value.job.name = "renamed";
+      value.inputs[0].name = "redacted";
+    },
+  };
+  await new CompositeTransport([destination, destination]).emit(event);
+  assert.equal(serializations, 1);
+  assert.deepEqual(deliveries, [["START", "job", "orders"], ["START", "job", "orders"]]);
+  assert.deepEqual(original, makeEvent({ inputs: [{ namespace: "warehouse", name: "orders" }] }));
 });
 
 test("CompositeTransport stops at a failure and reports destination progress", async () => {

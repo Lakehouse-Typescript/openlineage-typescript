@@ -1,5 +1,5 @@
 import type { OpenLineageEvent } from "./types.js";
-import { assertValidOpenLineageEvent } from './validation.js';
+import { serializeBatch, serializeEvent } from "./serialize-event.js";
 import {
   OpenLineageAbortError,
   OpenLineageHttpError,
@@ -51,6 +51,17 @@ const MAX_ERROR_BODY_BYTES = 16_384;
 const RETRYABLE_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
 const DEFAULT_EVENT_ENDPOINT = "/api/v1/lineage";
 const DEFAULT_BATCH_ENDPOINT = "/api/v1/lineage/batch";
+
+function requestBody(serialize: () => string, signal?: AbortSignal): string {
+  throwIfAborted(signal);
+  try {
+    return serialize();
+  } catch (error) {
+    // A custom toJSON can cancel the request while producing the payload.
+    throwIfAborted(signal, undefined, error);
+    throw error;
+  }
+}
 
 async function readResponseBody(response: Response, signal: AbortSignal): Promise<string> {
   const limit = response.ok ? Infinity : MAX_ERROR_BODY_BYTES;
@@ -273,7 +284,9 @@ export class HttpTransport implements EventTransport {
   }
 
   async emit(event: OpenLineageEvent, options?: EmitOptions): Promise<void> {
-    await this.post(this.eventUrl, event, options);
+    const signal = options?.signal;
+    const body = requestBody(() => serializeEvent(event), signal);
+    await this.post(this.eventUrl, body, signal, false);
   }
 
   async emitBatch(
@@ -283,7 +296,9 @@ export class HttpTransport implements EventTransport {
     const batchSize = events.length;
     if (batchSize === 0) return undefined;
 
-    const response = await this.post(this.batchUrl, events, options, batchSize);
+    const signal = options?.signal;
+    const body = requestBody(() => serializeBatch(events), signal);
+    const response = await this.post(this.batchUrl, body, signal, true);
     if (response.status === 204) return undefined;
 
     if (!response.body) {
@@ -310,14 +325,14 @@ export class HttpTransport implements EventTransport {
 
   private async post(
     url: string,
-    body: OpenLineageEvent | readonly OpenLineageEvent[],
-    options?: EmitOptions,
-    batchSize?: number,
+    body: string,
+    signal: AbortSignal | undefined,
+    batch: boolean,
   ): Promise<PostResponse> {
-    const waiting = this.acquireRequest(options?.signal);
+    const waiting = this.acquireRequest(signal);
     if (waiting) await waiting;
     try {
-      return await this.postRequest(url, body, options, batchSize);
+      return await this.postRequest(url, body, signal, batch);
     } finally {
       const next = this.waitingRequests.values().next().value;
       if (next) next.grant();
@@ -355,42 +370,21 @@ export class HttpTransport implements EventTransport {
 
   private async postRequest(
     url: string,
-    body: OpenLineageEvent | readonly OpenLineageEvent[],
-    options?: EmitOptions,
-    batchSize?: number,
+    body: string,
+    signal: AbortSignal | undefined,
+    batch: boolean,
   ): Promise<PostResponse> {
     const headers = new Headers(this.headers);
     if (!headers.has("content-type")) headers.set("content-type", "application/json");
 
-    const request = requestSignal(options?.signal, this.timeoutMs);
+    const request = requestSignal(signal, this.timeoutMs);
 
     try {
       throwIfAborted(request.signal);
-      let serializedBody: string | undefined;
-      try {
-        serializedBody = JSON.stringify(body);
-      } catch (cause) {
-        throw new OpenLineageTransportError("Unable to serialize an OpenLineage payload to JSON.", {
-          cause,
-        });
-      }
-      throwIfAborted(request.signal);
-      if (serializedBody === undefined) {
-        throw new OpenLineageTransportError("OpenLineage payload could not be serialized to JSON.");
-      }
-      const payload: unknown = JSON.parse(serializedBody);
-      if (batchSize !== undefined) {
-        if (!Array.isArray(payload) || payload.length !== batchSize) {
-          throw new OpenLineageTransportError("Invalid OpenLineage batch.");
-        }
-        for (const event of payload) assertValidOpenLineageEvent(event);
-      } else {
-        assertValidOpenLineageEvent(payload);
-      }
       let response: Response;
       for (let attempt = 0; ; attempt += 1) {
         response = await this.fetcher(url, {
-          method: "POST", headers, body: serializedBody, signal: request.signal,
+          method: "POST", headers, body, signal: request.signal,
         });
         if (request.signal.aborted) {
           void response.body?.cancel(request.signal.reason).catch(() => undefined);
@@ -405,7 +399,7 @@ export class HttpTransport implements EventTransport {
       }
       throwIfAborted(request.signal);
 
-      if (response.status === 204 || (response.ok && batchSize === undefined)) {
+      if (response.status === 204 || (response.ok && !batch)) {
         // Release the stream without delaying an already acknowledged delivery.
         void response.body?.cancel().catch(() => undefined);
         return { status: response.status, body: "" };

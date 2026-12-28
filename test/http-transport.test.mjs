@@ -7,7 +7,7 @@ import {
   OpenLineageTimeoutError,
   OpenLineageTransportError,
 } from "../dist/transport.js";
-import { fakeResponse, makeEvent } from "../test-support/events.mjs";
+import { deferred, fakeResponse, makeEvent } from "../test-support/events.mjs";
 
 const batchSuccess = {
   status: "success",
@@ -246,6 +246,75 @@ test("HttpTransport bounds concurrent requests and cancels queued requests", asy
   await Promise.all([second, last]);
   for (const maxConcurrentRequests of [0, -1, 1.5, Infinity]) {
     assert.throws(() => transport(async () => fakeResponse(200), { maxConcurrentRequests }), RangeError);
+  }
+});
+
+test("queued requests keep their original event and batch bytes across retries", async () => {
+  const gate = deferred();
+  const bodies = [];
+  const http = transport(async (_url, { body }) => {
+    bodies.push(body);
+    if (bodies.length === 1) return gate.promise;
+    return fakeResponse(bodies.length === 2 || bodies.length === 4 ? 503 : 204);
+  }, { maxConcurrentRequests: 1, timeoutMs: 0, retryDelayMs: 0 });
+  const busy = http.emit(makeEvent());
+  const event = makeEvent({ inputs: [{ namespace: "warehouse", name: "orders" }] });
+  const original = JSON.stringify(event);
+  let serializations = 0;
+  event.toJSON = () => { serializations++; return { ...event, toJSON: undefined }; };
+  const start = http.emit(event);
+  const batch = [event, makeEvent({ eventType: "RUNNING" })];
+  const expectedBatch = JSON.stringify([JSON.parse(original), batch[1]]);
+  const pending = http.emitBatch(batch);
+  event.eventType = "COMPLETE";
+  event.inputs[0].name = "returns";
+  batch.length = 0;
+  const complete = http.emit(event);
+  assert.equal(bodies.length, 1);
+  gate.resolve(fakeResponse(204));
+  await Promise.all([busy, start, pending, complete]);
+  assert.deepEqual(bodies.slice(1, 5), [original, original, expectedBatch, expectedBatch]);
+  assert.equal(serializations, 3);
+  assert.deepEqual(JSON.parse(bodies[5]), makeEvent({
+    eventType: "COMPLETE",
+    inputs: [{ namespace: "warehouse", name: "returns" }],
+  }));
+});
+
+test("invalid queued payloads reject before a slot opens and leave the queue usable", async () => {
+  const gate = deferred();
+  let calls = 0;
+  const http = transport(async () => ++calls === 1 ? gate.promise : fakeResponse(204),
+    { maxConcurrentRequests: 1, timeoutMs: 0 });
+  const busy = http.emit(makeEvent());
+  const bad = { ...makeEvent(), toJSON: () => ({}) };
+  const invalid = assert.rejects(http.emit(bad), { name: "OpenLineageValidationError" });
+  const invalidBatch = assert.rejects(http.emitBatch([makeEvent(), bad]), { name: "OpenLineageValidationError" });
+  const valid = http.emit(makeEvent());
+  try {
+    const turn = new Promise((resolve) => setImmediate(() => resolve("still waiting")));
+    assert.deepEqual(await Promise.race([Promise.all([invalid, invalidBatch]), turn]), [undefined, undefined]);
+    assert.equal(calls, 1);
+  } finally {
+    gate.resolve(fakeResponse(204));
+    await Promise.all([busy, valid]);
+  }
+  assert.equal(calls, 2);
+});
+
+test("cancellation before or during serialization prevents delivery", async () => {
+  const http = transport(async () => assert.fail("fetch should not run"));
+  for (const phase of ["before", "during", "invalid"]) {
+    const controller = new AbortController();
+    if (phase === "before") controller.abort("stop");
+    let serialized = false;
+    const event = { toJSON() {
+      serialized = true;
+      controller.abort("stop");
+      return phase === "invalid" ? {} : makeEvent();
+    } };
+    await assert.rejects(http.emit(event, { signal: controller.signal }), OpenLineageAbortError);
+    assert.equal(serialized, phase !== "before");
   }
 });
 

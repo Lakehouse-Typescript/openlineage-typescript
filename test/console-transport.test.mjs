@@ -84,6 +84,28 @@ test("ConsoleTransport batches sequentially and exposes progress on failure", as
   });
 });
 
+test("ConsoleTransport captures all batch lines before the first writer yields", async () => {
+  const events = [makeEvent(), makeEvent({ eventType: "COMPLETE" })];
+  const expected = structuredClone(events);
+  const lines = [];
+  const pending = new ConsoleTransport((line) => lines.push(JSON.parse(line))).emitBatch(events);
+  events[1].job.name = "later";
+  events.length = 0;
+  await pending;
+  assert.deepEqual(lines, expected);
+});
+
+test("ConsoleTransport reports invalid lines before writing a batch", async () => {
+  const lines = [];
+  const transport = new ConsoleTransport((line) => lines.push(line));
+  const invalid = { ...makeEvent(), toJSON: () => ({}) };
+  await assert.rejects(transport.emitBatch([makeEvent(), invalid]), {
+    name: "OpenLineageDeliveryError",
+    progress: { unit: "event", total: 2, completedIndexes: [], failedIndexes: [1] },
+  });
+  assert.deepEqual(lines, []);
+});
+
 test("ConsoleTransport batches preserve timeout and cancellation progress", async () => {
   const events = [makeEvent(), makeEvent({ eventType: "COMPLETE" })];
   const timedOut = new ConsoleTransport(() => { throw new OpenLineageTimeoutError(30); });

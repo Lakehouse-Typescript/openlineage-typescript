@@ -1,4 +1,5 @@
 import type { OpenLineageEvent } from "./types.js";
+import { serializeEvent } from "./serialize-event.js";
 import {
   OpenLineageAggregateDeliveryError,
   OpenLineageDeliveryError,
@@ -33,17 +34,20 @@ export class CompositeTransport implements EventTransport {
     const completedIndexes: number[] = [];
     const failedIndexes: number[] = [];
     const failures: Array<{ index: number; error: unknown }> = [];
+    const progress = {
+      unit: "transport" as const,
+      total: this.transports.length,
+      completedIndexes,
+      failedIndexes,
+    };
+    throwIfAborted(options?.signal, progress);
+    const payload = serializeEvent(event);
 
     for (let index = 0; index < this.transports.length; index += 1) {
-      const progress = {
-        unit: "transport" as const,
-        total: this.transports.length,
-        completedIndexes,
-        failedIndexes,
-      };
       throwIfAborted(options?.signal, progress);
       try {
-        await this.transports[index]!.emit(event, options);
+        // Each destination may enrich its own copy of the validated event.
+        await this.transports[index]!.emit(JSON.parse(payload), options);
       } catch (error) {
         const failedProgress = { ...progress, failedIndexes: [...failedIndexes, index] };
         if (options?.signal?.aborted) throwIfAborted(options.signal, failedProgress, error);
@@ -68,12 +72,7 @@ export class CompositeTransport implements EventTransport {
       throw new OpenLineageAggregateDeliveryError(
         failures.map(({ error }) => error),
         `${failures.length} OpenLineage transport(s) failed.`,
-        {
-          unit: "transport",
-          total: this.transports.length,
-          completedIndexes,
-          failedIndexes,
-        },
+        progress,
       );
     }
   }

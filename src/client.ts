@@ -1,4 +1,5 @@
 import type { OpenLineageEvent } from "./types.js";
+import { snapshotEvent } from "./serialize-event.js";
 import { assertValidOpenLineageEvent } from './validation.js';
 import {
   OpenLineageAbortError,
@@ -74,6 +75,8 @@ export class OpenLineageClient {
       return response ?? undefined;
     }
 
+    // The caller can reuse the batch while an earlier event is in flight.
+    events = [...events].map(snapshotEvent);
     const completedIndexes: number[] = [];
     for (let index = 0; index < events.length; index += 1) {
       throwIfAborted(options?.signal, {

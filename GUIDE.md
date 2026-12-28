@@ -74,6 +74,11 @@ if (result?.status === "partial_success") {
 
 The HTTP transport posts batches to `/api/v1/lineage/batch`. Other transports can implement `emitBatch` or use the client's ordered single-event fallback.
 
+The client captures the whole batch before ordered fallback begins.
+`ConsoleTransport` validates all lines before the first write.
+`CompositeTransport` captures the event once and gives each destination
+its own copy. A destination can enrich its copy independently.
+
 HTTP 204 returns `undefined`. For a detailed response, `summary.received`
 must match the number of events sent. The server can report a subset of failure details.
 Each reported index must be unique, zero-based and within the batch. Contradictory
@@ -286,6 +291,10 @@ npm run coverage
 CI runs the test suite, and `npm run coverage` prints line, branch, and function coverage for local review.
 
 ## Size the HTTP request queue
+
+`HttpTransport` captures and validates the JSON when you call `emit` or
+`emitBatch`. You can reuse a run event for `COMPLETE` while its `START`
+is queued. Each retry sends the same bytes as the first attempt.
 
 `maxConcurrentRequests` defaults to 16. With a value of two, if request A
 is sleeping before a retry and request B is in flight, request C stays

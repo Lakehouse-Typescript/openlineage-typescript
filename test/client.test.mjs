@@ -251,6 +251,25 @@ test("client fallback emits batch items in order and reports partial failures", 
   });
 });
 
+test("client fallback keeps the original batch and progress across asynchronous writes", async () => {
+  const events = [makeEvent(), makeEvent({ eventType: "COMPLETE" })];
+  const expected = structuredClone(events);
+  const received = [];
+  const client = new OpenLineageClient({
+    transport: { async emit(event) {
+      received.push(event);
+      if (received.length === 2) throw new Error("second write failed");
+    } },
+  });
+  const pending = client.emitBatch(events);
+  events[1].job.name = "later";
+  events.length = 0;
+  await assert.rejects(pending, {
+    progress: { unit: "event", total: 2, completedIndexes: [0], failedIndexes: [1] },
+  });
+  assert.deepEqual(received, expected);
+});
+
 test("client fallback enriches timeout and cancellation errors with progress", async () => {
   const events = [makeEvent(), makeEvent({ eventType: "COMPLETE" })];
   const timedOut = new OpenLineageClient({

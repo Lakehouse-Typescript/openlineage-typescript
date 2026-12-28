@@ -30,19 +30,27 @@ export class ConsoleTransport implements EventTransport {
   }
 
   async emitBatch(events: readonly OpenLineageEvent[], options?: EmitOptions): Promise<void> {
+    const total = events.length;
     const completedIndexes: number[] = [];
+    const progress = { unit: "event" as const, total, completedIndexes, failedIndexes: [] };
+    const lines = [...events].map((event, index) => {
+      throwIfAborted(options?.signal, progress);
+      try {
+        return serializeEvent(event);
+      } catch (error) {
+        throw new OpenLineageDeliveryError(
+          `Console batch failed at event ${index + 1} of ${total}.`,
+          { ...progress, failedIndexes: [index] },
+          error,
+        );
+      }
+    });
 
-    for (let index = 0; index < events.length; index += 1) {
-      const progress = {
-        unit: "event" as const,
-        total: events.length,
-        completedIndexes,
-        failedIndexes: [],
-      };
+    for (let index = 0; index < lines.length; index += 1) {
       throwIfAborted(options?.signal, progress);
 
       try {
-        await this.emit(events[index]!, options);
+        await this.write(lines[index]!, options);
       } catch (error) {
         const failedProgress = { ...progress, failedIndexes: [index] };
         if (options?.signal?.aborted) throwIfAborted(options.signal, failedProgress, error);
@@ -50,7 +58,7 @@ export class ConsoleTransport implements EventTransport {
           throw new OpenLineageDeliveryTimeoutError(error.timeoutMs, failedProgress, error);
         }
         throw new OpenLineageDeliveryError(
-          `Console batch failed at event ${index + 1} of ${events.length}.`,
+          `Console batch failed at event ${index + 1} of ${total}.`,
           failedProgress,
           error,
         );
