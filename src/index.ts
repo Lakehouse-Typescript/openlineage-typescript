@@ -3,6 +3,7 @@ export * from "./builders.js";
 export * from "./client.js";
 export * from "./composite-transport.js";
 export * from "./console-transport.js";
+export * from "./dataset-lineage.js";
 export * from "./facets.js";
 export * from "./http-transport.js";
 export * from "./transport.js";

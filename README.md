@@ -1,6 +1,6 @@
-# OpenLineage — Data lineage events for TypeScript and JavaScript
+# OpenLineage
 
-Describe how a job transforms input datasets into outputs. Use the `openlineage` SDK to create typed run events, attach metadata and send events to a console, an HTTP endpoint or a durable SQLite queue.
+Record which datasets a job reads and writes. The `openlineage` SDK lets you add metadata to typed run events in TypeScript or JavaScript. Print events to the console, send them over HTTP or queue them in SQLite.
 
 Node.js 22.15+ · [`openlineage` on npm](https://www.npmjs.com/package/openlineage) · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
@@ -8,18 +8,20 @@ Node.js 22.15+ · [`openlineage` on npm](https://www.npmjs.com/package/openlinea
 
 ## Quick start
 
+Install the SDK to trace a job that turns raw orders into a daily summary.
+
 ```sh
 npm install openlineage
 ```
 
+Already running dbt? [Import a manifest and its run results](GUIDE.md#import-dbt-runs)
+to publish the tables each model read and wrote.
+
 ## Create and send a run event
 
-Use the console transport to inspect the event locally. When reporting a
-run to a lineage service, keep one run ID for its start and completion.
+Use `ConsoleTransport` to see what the job would send to a lineage service. Give the start and completion events the same run ID.
 
 Save this as `lineage.mts` and run `node --experimental-strip-types lineage.mts`.
-The console prints one JSON event with type `START`, a fresh run ID, and the
-input and output datasets for the `daily-orders` job.
 
 ```ts
 import {
@@ -46,13 +48,13 @@ const start = createRunEvent({
 await client.emit(start);
 ```
 
-To send the event to an OpenLineage server, import `HttpTransport` in place
-of `ConsoleTransport` and use `new HttpTransport({ url: "http://localhost:5000" })`
-for the transport. Set the URL to your server’s base address.
+The `START` event shows a new run ID for `daily-orders` and links its input, `raw.orders`, to its output, `analytics.daily_orders`.
 
-To store an event and read it back, try the
-[local Marquez example](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs/blob/main/docs/guides/openlineage-marquez.md).
-It sends a completed run directly to an in-memory Marquez instance.
+## Send events over HTTP
+
+Import `HttpTransport` in place of `ConsoleTransport` and set `transport` to `new HttpTransport({ url: "http://localhost:5000" })`. Supply your server’s base URL. The client adds `/api/v1/lineage` for individual events.
+
+The [local Marquez example](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs/blob/main/docs/guides/openlineage-marquez.md) shows how to store a completed run in memory and read it back.
 
 ## Standard and custom facets
 
@@ -64,6 +66,6 @@ It sends a completed run directly to an in-memory Marquez instance.
 
 ## Retry a single destination
 
-[Track each destination separately](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/GUIDE.md#retry-a-single-destination) so completed deliveries stay complete.
+[Track each destination separately](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/GUIDE.md#retry-a-single-destination) so a retry reaches just the destination that still needs the event.
 
 [Event batches](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/GUIDE.md#send-a-batch) · [TypeScript setup](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/GUIDE.md#typescript-setup) · [Third-party notices](THIRD_PARTY_NOTICES.md)

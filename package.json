@@ -57,6 +57,10 @@
       "types": "./dist/facets.d.ts",
       "default": "./dist/facets.js"
     },
+    "./dbt": {
+      "types": "./dist/dbt.d.ts",
+      "default": "./dist/dbt.js"
+    },
     "./sqlite": {
       "types": "./dist/sqlite-outbox.d.ts",
       "default": "./dist/sqlite-outbox.js"

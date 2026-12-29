@@ -89,6 +89,47 @@ server stored before retrying, since some events may already have arrived.
 
 When ordered batch delivery stops on an error, `OpenLineageDeliveryError.progress` reports zero-based event indexes that completed and the event that failed. This applies to the client's single-event fallback and `ConsoleTransport` batches. `CompositeTransport` reports the same delivery progress for destination indexes; with `{ continueOnFailure: true }`, it throws `OpenLineageAggregateDeliveryError`, which extends `AggregateError`.
 
+## Import dbt runs
+
+After `dbt build`, read the two artifacts from the same invocation. This
+Node.js example sends their lineage to a local Marquez server. Set the job
+namespace to identify your project and the dataset namespace to identify
+the warehouse shared by its readers and writers.
+
+```ts
+import { readFile } from "node:fs/promises";
+import { HttpTransport, OpenLineageClient } from "openlineage";
+import { createDbtRunEvents } from "openlineage/dbt";
+
+const manifest = JSON.parse(await readFile("target/manifest.json", "utf8"));
+const results = JSON.parse(await readFile("target/run_results.json", "utf8"));
+const events = createDbtRunEvents(manifest, results, {
+  producer: "https://example.org/jobs",
+  jobNamespace: "dbt/shop",
+  datasetNamespace: "duckdb://shop",
+});
+const client = new OpenLineageClient({
+  transport: new HttpTransport({ url: "http://localhost:5000" }),
+});
+if (events.length) await client.emitBatch(events);
+```
+
+The converter checks the shared `metadata.invocation_id` and reads the
+executed models, seeds and snapshots from `run`, `seed`, `snapshot`, `build`
+and their retries. Each job uses its dbt unique ID, such as `model.shop.total`.
+A model with the alias `order_totals` in `warehouse.main` publishes
+`warehouse.main.order_totals`. Inputs follow source identifiers and model
+aliases through ephemeral models, including dependencies outside a selected run.
+
+Each execution produces a `START` and a `COMPLETE` or `FAIL` in result order.
+Only successful executions publish outputs. Compilation, tests, skipped nodes
+and no-op results contribute zero events. The converter uses node timings
+when available and falls back to invocation timestamps. Replaying the same
+artifacts with the same job namespace preserves each run ID.
+
+Run tags record the dbt invocation ID and command. Set `includeSql: true`
+to attach compiled SQL when the query text is suitable for the collector.
+
 ## Save events for delivery after a restart
 
 On Node.js 22.15 or newer, use `openlineage/sqlite` to save events in the
@@ -238,6 +279,69 @@ await client.emit(enrichedRun);
 `withStandardFacetMetadata` selects the immutable schema URL for the chosen standard facet and supplies the producer metadata.
 
 Use the `openlineage/spec/OpenLineage.json` and `openlineage/spec/facets/*` package subpaths to access the source JSON Schemas.
+
+## Trace a column to its source
+
+Use `createDatasetLineage` to describe flat input and output schemas together.
+Each input has a local alias. The builder indexes the field names, checks
+every reference and writes physical dataset names into the event.
+
+This example records three payments. The output column `amount` comes from
+`totalMinor`, converted from cents to dollars. Run it with the local
+`marquez-typescript` package and its PGlite dependency installed.
+
+```ts
+import { createDatasetLineage, createRunEvent, createRunId, HttpTransport, OpenLineageClient } from "openlineage";
+import { Marquez, MarquezClient } from "marquez-typescript";
+import { PgliteDatabase } from "marquez-typescript/pglite";
+
+const producer = "https://example.org/settlements";
+const lineage = createDatasetLineage({
+  producer,
+  inputs: {
+    journal: {
+      namespace: "loans", name: "payments", version: "9007199254740993",
+      rowCount: 3, fields: [{ name: "totalMinor", type: "BIGINT" }],
+    },
+  },
+  outputs: [{
+    namespace: "ledger", name: "receipts", version: "9007199254740995",
+    rowCount: 3,
+    fields: [{
+      name: "amount", type: "NUMERIC(20,2)",
+      inputFields: [{
+        input: "journal", field: "totalMinor",
+        transformations: [{ type: "DIRECT", subtype: "TRANSFORMATION", description: "totalMinor / 100" }],
+      }],
+    }],
+  }],
+});
+const runId = createRunId();
+const event = createRunEvent({
+  producer, eventType: "COMPLETE", run: { runId },
+  job: { namespace: "loans", name: "settle" }, ...lineage,
+});
+const app = await Marquez.create({ database: await PgliteDatabase.open() });
+try {
+  const transport = new HttpTransport({ url: "http://marquez.test", requestHandler: app.fetch });
+  await new OpenLineageClient({ transport }).emit(event);
+  const client = new MarquezClient({ fetch: app.fetch });
+  const receipts = await client.getDataset("ledger", "receipts");
+  console.log(receipts.columnLineage);
+} finally {
+  await app.close();
+}
+```
+
+Supply versions as strings to keep every digit. Row counts are nonnegative
+safe integers. They travel in the input and output statistics for this run.
+Use one alias per physical input and list each field once. Omit
+`inputFields` for an unspecified mapping or pass `[]` for a known constant.
+For nested schemas, use `withStandardFacetMetadata` directly.
+
+The `requestHandler` option builds a fresh Web `Request` for each attempt
+and delivers it to the application in process. The URL supplies the route.
+For a remote collector, provide its URL and use the default HTTP client.
 
 ## Custom transports
 

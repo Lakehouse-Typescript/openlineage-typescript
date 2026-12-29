@@ -32,6 +32,8 @@ export interface HttpTransportOptions {
   maxConcurrentRequests?: number;
   /** Fetch implementation; defaults to `globalThis.fetch`. */
   fetch?: typeof globalThis.fetch;
+  /** In-process HTTP handler such as Marquez's app.fetch. Each attempt gets a fresh Request. */
+  requestHandler?: (request: Request) => Response | Promise<Response>;
 }
 
 interface RequestSignal {
@@ -259,7 +261,16 @@ export class HttpTransport implements EventTransport {
   constructor(options: HttpTransportOptions) {
     this.eventUrl = endpointUrl(options.url, options.endpoint ?? DEFAULT_EVENT_ENDPOINT);
     this.batchUrl = endpointUrl(options.url, options.batchEndpoint ?? DEFAULT_BATCH_ENDPOINT);
-    this.fetcher = options.fetch ?? globalThis.fetch;
+    const { requestHandler } = options;
+    if (requestHandler !== undefined && typeof requestHandler !== "function") {
+      throw new TypeError("requestHandler must be a function.");
+    }
+    if (requestHandler && options.fetch !== undefined) {
+      throw new TypeError("Choose either requestHandler or fetch.");
+    }
+    this.fetcher = requestHandler
+      ? async (url, init) => requestHandler(new Request(url, init))
+      : options.fetch ?? globalThis.fetch;
     this.headers = new Headers(options.headers);
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.maxRetries = options.maxRetries ?? 2;

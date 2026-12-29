@@ -590,3 +590,38 @@ test("canceling a stalled response releases the request slot for the next batch"
     assert.deepEqual(await second, batchSuccess);
   }
 });
+
+test("in-process handlers can consume the entire batch again on retry", async () => {
+  const requests = [];
+  const event = makeEvent();
+  const http = new HttpTransport({
+    url: "https://lineage.example/prefix",
+    retryDelayMs: 0,
+    requestHandler: async (request) => {
+      assert.ok(request instanceof Request);
+      assert.equal(request.url, "https://lineage.example/prefix/api/v1/lineage/batch");
+      assert.deepEqual(await request.json(), [event]);
+      requests.push(request);
+      return requests.length === 1 ? new Response(null, { status: 503 }) : Response.json(batchSuccess);
+    },
+  });
+  assert.deepEqual(await http.emitBatch([event]), batchSuccess);
+  assert.equal(requests.length, 2);
+  assert.notEqual(requests[0], requests[1]);
+  const url = "https://lineage.example";
+  assert.throws(() => new HttpTransport({ url, requestHandler: false }), /requestHandler/);
+  assert.throws(() => new HttpTransport({ url, requestHandler: () => new Response(), fetch }), /either/);
+});
+
+test("an in-process handler observes caller cancellation through the Request", async () => {
+  const controller = new AbortController();
+  const http = new HttpTransport({
+    url: "https://lineage.example",
+    requestHandler: (request) => {
+      controller.abort("stop");
+      assert.equal(request.signal.aborted, true);
+      return new Response(null, { status: 201 });
+    },
+  });
+  await assert.rejects(http.emit(makeEvent(), { signal: controller.signal }), OpenLineageAbortError);
+});

@@ -5,6 +5,7 @@
 ## Describe pipeline activity
 
 - Create run, job and dataset events with timestamps, schema URLs and run IDs.
+- [Import dbt runs](GUIDE.md#import-dbt-runs) and follow model dependencies through ephemeral transformations.
 - Attach standard or custom facets to describe job metadata and dataset properties.
 
 ## Deliver events
