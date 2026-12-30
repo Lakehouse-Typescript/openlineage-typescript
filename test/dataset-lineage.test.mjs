@@ -136,3 +136,54 @@ test("ambiguous definitions, dangling fields and invalid counts are rejected whi
     assert.throws(() => createDatasetLineage(config), /safe row count/);
   }
 });
+
+test("quality observations travel with the checked input and stay detached from mutable reports", () => {
+  const config = options();
+  const quality = {
+    assertions: [
+      { assertion: "complete", name: "required", success: true, status: "pass", column: "dueDate" },
+      { assertion: "range", success: false, status: "fail", severity: "warn", params: { min: 0 } },
+      { assertion: "valid", success: false, status: "error", severity: "error" },
+    ],
+    columnMetrics: { totalMinor: { sum: 90, nullCount: 0, quantiles: { "0.5": 25 } } },
+  };
+  config.inputs.journal.quality = quality;
+  const lineage = createDatasetLineage(config);
+  quality.assertions[1].params.min = -99;
+  quality.columnMetrics.totalMinor.quantiles["0.5"] = 11;
+  const [input] = JSON.parse(JSON.stringify(event(lineage))).inputs;
+  const { dataQualityAssertions, dataQualityMetrics, inputStatistics } = input.inputFacets;
+  assert.equal(input.facets.dataQualityMetrics, undefined);
+  assert.equal(dataQualityAssertions._schemaURL, STANDARD_FACET_SCHEMA_URLS.input.dataQualityAssertions);
+  assert.equal(dataQualityAssertions.assertions[1].params.min, 0);
+  assert.deepEqual(dataQualityAssertions.assertions.map(a => a.status), ["pass", "fail", "error"]);
+  assert.equal(dataQualityMetrics._schemaURL, STANDARD_FACET_SCHEMA_URLS.input.dataQualityMetrics);
+  assert.equal(dataQualityMetrics._producer, producer);
+  assert.equal(dataQualityMetrics.rowCount, inputStatistics.rowCount);
+  assert.equal(dataQualityMetrics.columnMetrics.totalMinor.quantiles["0.5"], 25);
+});
+
+test("quality observations check field references, verdicts and finite measurements", () => {
+  const config = options();
+  delete config.inputs.journal.rowCount;
+  const build = quality => {
+    config.inputs.journal.quality = quality;
+    return createDatasetLineage(config).inputs[0].inputFacets;
+  };
+  const assertions = [{ assertion: "valid", success: true }];
+  assert.deepEqual(build({ assertions }).dataQualityAssertions.assertions, assertions);
+  assert.equal(build({ columnMetrics: {} }).dataQualityMetrics.rowCount, undefined);
+  for (const extra of [
+    { column: "missing" }, { severity: "fatal" }, { status: "skip" }, { status: "unknown" },
+    { success: false, status: "pass" }, { success: 1 }, { assertion: "" },
+  ]) {
+    assert.throws(() => build({ assertions: [{ ...assertions[0], ...extra }] }), /quality/);
+  }
+  assert.throws(() => build({ columnMetrics: { missing: {} } }), /Unknown quality field/);
+  for (const metrics of [
+    { count: -1 }, { nullCount: 0.5 }, { distinctCount: 2 ** 53 },
+    { sum: Infinity }, { max: NaN }, { quantiles: { "0.5": -Infinity } },
+  ]) {
+    assert.throws(() => build({ columnMetrics: { totalMinor: metrics } }), RangeError);
+  }
+});

@@ -2,6 +2,8 @@ import { withStandardFacetMetadata } from "./builders.js";
 import type {
   ColumnLineageDatasetFacetSchema,
   DatasetFacets,
+  DataQualityAssertionsDatasetFacet,
+  DataQualityMetricsInputDatasetFacet,
   SchemaDatasetFacetSchema,
 } from "./generated/facets.js";
 import type { InputDataset, OutputDataset } from "./types.js";
@@ -33,9 +35,19 @@ interface LineageDataset<Field> {
   readonly rowCount?: number;
 }
 
+/** Per-run observations about the exact input version that was checked. */
+export interface LineageInputQuality {
+  readonly assertions?: readonly DataQualityAssertionsDatasetFacet["assertions"][number][];
+  readonly columnMetrics?: DataQualityMetricsInputDatasetFacet["columnMetrics"];
+}
+
+interface LineageInput extends LineageDataset<LineageField> {
+  readonly quality?: LineageInputQuality;
+}
+
 export interface DatasetLineageOptions<Alias extends string = string> {
   readonly producer: string;
-  readonly inputs: Readonly<Record<Alias, LineageDataset<LineageField>>>;
+  readonly inputs: Readonly<Record<Alias, LineageInput>>;
   readonly outputs: readonly LineageDataset<LineageField & {
     readonly inputFields?: readonly LineageInputField<NoInfer<Alias>>[];
   }>[];
@@ -76,6 +88,57 @@ function describe(dataset: LineageDataset<LineageField>, seen: Set<string>, prod
   return { names, facets };
 }
 
+function addQuality(
+  input: InputDataset,
+  quality: LineageInputQuality,
+  fields: Set<string>,
+  rowCount: number | undefined,
+  producer: string,
+): void {
+  const checkField = (field: string) => {
+    if (!fields.has(field)) throw new RangeError(`Unknown quality field ${field} in ${input.name}.`);
+  };
+  const { assertions, columnMetrics } = quality;
+  if (assertions !== undefined) {
+    for (const { assertion, success, column, status, severity } of assertions) {
+      requireText(assertion, "quality assertion");
+      if (column !== undefined) checkField(column);
+      if (typeof success !== "boolean") throw new TypeError("Expected a boolean quality assertion result.");
+      if (status !== undefined && (!["pass", "fail", "error", "skip"].includes(status) || success !== (status === "pass"))) {
+        throw new RangeError(`Invalid quality assertion status ${status} for success=${success}.`);
+      }
+      if (severity !== undefined && severity !== "error" && severity !== "warn") {
+        throw new RangeError(`Invalid quality assertion severity ${severity}.`);
+      }
+    }
+    (input.inputFacets ??= {}).dataQualityAssertions = withStandardFacetMetadata(
+      "input", "dataQualityAssertions", { assertions: structuredClone([...assertions]) }, producer,
+    );
+  }
+  if (columnMetrics !== undefined) {
+    for (const [field, metrics] of Object.entries(columnMetrics)) {
+      checkField(field);
+      for (const key of ["count", "nullCount", "distinctCount"] as const) {
+        const value = metrics[key];
+        if (value !== undefined && (!Number.isSafeInteger(value) || value < 0)) {
+          throw new RangeError(`Expected a nonnegative safe ${key} for ${field}.`);
+        }
+      }
+      for (const value of [metrics.min, metrics.max, metrics.sum, ...Object.values(metrics.quantiles ?? {})]) {
+        if (value !== undefined && !Number.isFinite(value)) {
+          throw new RangeError(`Expected finite quality metrics for ${field}.`);
+        }
+      }
+    }
+    (input.inputFacets ??= {}).dataQualityMetrics = withStandardFacetMetadata(
+      "input", "dataQualityMetrics", {
+        ...(rowCount !== undefined && { rowCount }),
+        columnMetrics: structuredClone(columnMetrics),
+      }, producer,
+    );
+  }
+}
+
 /** Build the inputs and outputs of a run or job, resolving field references once per schema. */
 export function createDatasetLineage<Alias extends string>(
   options: DatasetLineageOptions<Alias>,
@@ -97,6 +160,7 @@ export function createDatasetLineage<Alias extends string>(
         inputStatistics: withStandardFacetMetadata("input", "inputStatistics", { rowCount }, producer),
       };
     }
+    if (dataset.quality !== undefined) addQuality(input, dataset.quality, names, rowCount, producer);
     inputs.push(input);
   }
 

@@ -286,6 +286,11 @@ Use `createDatasetLineage` to describe flat input and output schemas together.
 Each input has a local alias. The builder indexes the field names, checks
 every reference and writes physical dataset names into the event.
 
+Add `quality.assertions` and `quality.columnMetrics` to a checked input. The builder
+validates field names and attaches the standard input facets with the producer
+and schema URLs. For Deequ, use `quality: { assertions: result.openLineageAssertions() }`.
+Metrics and assertions are copied when the event's datasets are built.
+
 This example records three payments. The output column `amount` comes from
 `totalMinor`, converted from cents to dollars. Run it with the local
 `marquez-typescript` package and its PGlite dependency installed.
@@ -302,6 +307,10 @@ const lineage = createDatasetLineage({
     journal: {
       namespace: "loans", name: "payments", version: "9007199254740993",
       rowCount: 3, fields: [{ name: "totalMinor", type: "BIGINT" }],
+      quality: {
+        assertions: [{ assertion: "complete", column: "totalMinor", success: true, status: "pass" }],
+        columnMetrics: { totalMinor: { nullCount: 0, sum: 8250 } },
+      },
     },
   },
   outputs: [{
