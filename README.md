@@ -2,7 +2,7 @@
 
 Record which datasets a job reads and writes. The `openlineage` SDK lets you add metadata to typed run events in TypeScript or JavaScript. Print events to the console, send them over HTTP or queue them in SQLite.
 
-Node.js 22.15+ · [`openlineage` on npm](https://www.npmjs.com/package/openlineage) · [Quick start](#quick-start) · [Install from source](#install-from-source) · [Next step](#look-up-the-recorded-job) · [Features](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
+Node.js 22.15+ · [`openlineage` on npm](https://www.npmjs.com/package/openlineage) · [Quick start](#quick-start) · [Install from source](#install-from-source) · [Look up the recorded job](#look-up-the-recorded-job) · [Features](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 <a id="install"></a>
 
@@ -74,9 +74,13 @@ Send the example’s run events to [a local Marquez instance](https://github.com
 
 [Event batches](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/GUIDE.md#send-a-batch) · [TypeScript setup](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/GUIDE.md#typescript-setup) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
+## Run the example locally
+
+From the repository root, run `npm run demo` after installing dependencies to try the [local example](examples/durable-delivery.mjs). Check that both events reach the receiver and the outbox ends empty.
+
 ## Install from source
 
-From the repository root, install this checkout in a temporary project. The last command imports `createRunId` from the archive and prints its name.
+Run these commands from the repository root to test the package in a temporary project. The final command prints `createRunId`, confirming that the installed package exports it.
 
 ```sh
 npm install

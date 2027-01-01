@@ -1,6 +1,8 @@
 # OpenLineage event delivery and metadata
 
-[Quick start](README.md) · [TypeScript setup](#typescript-setup) · [Send job and dataset metadata](#send-job-and-dataset-metadata) · [Send a batch](#send-a-batch) · [Save events for delivery after a restart](#save-events-for-delivery-after-a-restart) · [Timeouts and cancellation](#timeouts-and-cancellation) · [Standard and custom facets](#standard-and-custom-facets)
+[Project overview](README.md) · [Quick start](README.md#quick-start) · [Features](FEATURES.md)
+
+[TypeScript setup](#typescript-setup) · [Send job and dataset metadata](#send-job-and-dataset-metadata) · [Send a batch](#send-a-batch) · [Save events for delivery after a restart](#save-events-for-delivery-after-a-restart) · [Timeouts and cancellation](#timeouts-and-cancellation) · [Standard and custom facets](#standard-and-custom-facets)
 
 The examples reuse `client`, `runId` and `start` from the [run event](README.md#create-and-send-a-run-event).
 

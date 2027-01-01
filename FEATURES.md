@@ -1,10 +1,10 @@
 # OpenLineage features
 
-[Quick start](README.md#create-and-send-a-run-event) · [openlineage](README.md)
+[Project overview](README.md) · [Quick start](README.md#quick-start) · [Guide](GUIDE.md)
 
 ## Describe pipeline activity
 
-- Create run, job and dataset events with timestamps, schema URLs and run IDs.
+- Use run IDs and timestamps to connect run, job and dataset events. Include schema URLs so consumers can interpret each event.
 - [Import dbt runs](GUIDE.md#import-dbt-runs) and follow model dependencies through ephemeral transformations.
 - Attach standard or custom facets to describe job metadata and dataset properties.
 
