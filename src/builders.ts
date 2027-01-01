@@ -10,6 +10,7 @@ import type {
   EventTimestamp,
   JobEvent,
   RunEvent,
+  RunState,
 } from "./types.js";
 import { OPENLINEAGE_SPEC_VERSION } from "./types.js";
 import { assertValidOpenLineageEvent, OpenLineageValidationError } from './validation.js';
@@ -33,7 +34,7 @@ export function createRunId(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-type EventFactoryInput<T extends BaseEvent> = Omit<T, "eventTime" | "schemaURL"> & {
+export type EventFactoryInput<T extends BaseEvent> = Omit<T, "eventTime" | "schemaURL"> & {
   eventTime?: EventTimestamp;
   schemaURL?: string;
 };
@@ -65,8 +66,8 @@ function baseEvent<T extends BaseEvent>(
   return event as T;
 }
 
-export function createRunEvent(input: EventFactoryInput<RunEvent>): RunEvent {
-  return baseEvent(input, RUN_EVENT_SCHEMA_URL, 'run');
+export function createRunEvent<State extends RunState>(input: EventFactoryInput<RunEvent<State>>): RunEvent<State> {
+  return baseEvent<RunEvent<State>>(input, RUN_EVENT_SCHEMA_URL, 'run');
 }
 
 export function createJobEvent(input: EventFactoryInput<JobEvent>): JobEvent {
@@ -77,7 +78,7 @@ export function createDatasetEvent(input: EventFactoryInput<DatasetEvent>): Data
   return baseEvent(input, DATASET_EVENT_SCHEMA_URL, 'dataset');
 }
 
-type FacetWithMetadata<T extends object> = T extends object
+export type FacetWithMetadata<T extends object> = T extends object
   ? Omit<T, "_producer" | "_schemaURL"> & BaseFacet
   : never;
 

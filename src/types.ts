@@ -53,8 +53,8 @@ export interface BaseEvent {
   schemaURL: string;
 }
 
-export interface RunEvent extends BaseEvent {
-  eventType: RunState;
+export interface RunEvent<State extends RunState = RunState> extends BaseEvent {
+  eventType: State;
   run: Run;
   job: Job;
   inputs?: InputDataset[];

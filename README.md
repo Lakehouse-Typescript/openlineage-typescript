@@ -2,7 +2,7 @@
 
 Record which datasets a job reads and writes. The `openlineage` SDK lets you add metadata to typed run events in TypeScript or JavaScript. Print events to the console, send them over HTTP or queue them in SQLite.
 
-Node.js 22.15+ · [`openlineage` on npm](https://www.npmjs.com/package/openlineage) · [Quick start](#quick-start) · [Next step](#look-up-the-recorded-job) · [Features](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
+Node.js 22.15+ · [`openlineage` on npm](https://www.npmjs.com/package/openlineage) · [Quick start](#quick-start) · [Install from source](#install-from-source) · [Next step](#look-up-the-recorded-job) · [Features](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 <a id="install"></a>
 
@@ -73,3 +73,15 @@ The [local Marquez example](https://github.com/Lakehouse-Typescript/lakehouse-ec
 Send the example’s run events to [a local Marquez instance](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs/blob/main/docs/guides/openlineage-marquez.md). Search the same namespace for `daily_sales` and compare its inputs and outputs with the dataset names in your event.
 
 [Event batches](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/GUIDE.md#send-a-batch) · [TypeScript setup](https://github.com/Lakehouse-Typescript/openlineage-typescript/blob/main/GUIDE.md#typescript-setup) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+## Install from source
+
+From the repository root, install this checkout in a temporary project. The last command imports `createRunId` from the archive and prints its name.
+
+```sh
+npm install
+app=$(mktemp -d)
+npm pack --silent --pack-destination "$app"
+npm --prefix "$app" install "$app"/*.tgz
+(cd "$app" && node --input-type=module -e "import { createRunId } from 'openlineage'; console.log(createRunId.name)")
+```

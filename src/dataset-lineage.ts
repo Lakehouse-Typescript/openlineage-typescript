@@ -26,7 +26,7 @@ export interface LineageInputField<Alias extends string = string> {
   }[];
 }
 
-interface LineageDataset<Field> {
+export interface LineageDataset<Field = LineageField> {
   readonly namespace: string;
   readonly name: string;
   readonly fields: readonly Field[];
@@ -41,7 +41,7 @@ export interface LineageInputQuality {
   readonly columnMetrics?: DataQualityMetricsInputDatasetFacet["columnMetrics"];
 }
 
-interface LineageInput extends LineageDataset<LineageField> {
+export interface LineageInput extends LineageDataset<LineageField> {
   readonly quality?: LineageInputQuality;
 }
 
