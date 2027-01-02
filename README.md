@@ -1,4 +1,4 @@
-# OpenLineage
+# OpenLineage - Track job inputs and outputs in TypeScript and JavaScript
 
 Record which datasets a job reads and writes. The `openlineage` SDK lets you add metadata to typed run events in TypeScript or JavaScript. Print events to the console, send them over HTTP or queue them in SQLite.
 
